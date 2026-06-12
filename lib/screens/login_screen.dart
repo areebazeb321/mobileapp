@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'dashboard.dart';
 
 class LoginScreen extends StatelessWidget {
   const LoginScreen({super.key});
@@ -47,10 +48,7 @@ class LoginScreen extends StatelessWidget {
 
                   const Text(
                     "Find What Matters",
-                    style: TextStyle(
-                      color: Colors.white70,
-                      fontSize: 15,
-                    ),
+                    style: TextStyle(color: Colors.white70, fontSize: 15),
                   ),
 
                   const SizedBox(height: 35),
@@ -86,8 +84,7 @@ class LoginScreen extends StatelessWidget {
                             labelText: "Email",
                             prefixIcon: const Icon(Icons.email_outlined),
                             border: OutlineInputBorder(
-                              borderRadius:
-                                  BorderRadius.circular(15),
+                              borderRadius: BorderRadius.circular(15),
                             ),
                           ),
                         ),
@@ -100,8 +97,7 @@ class LoginScreen extends StatelessWidget {
                             labelText: "Password",
                             prefixIcon: const Icon(Icons.lock_outline),
                             border: OutlineInputBorder(
-                              borderRadius:
-                                  BorderRadius.circular(15),
+                              borderRadius: BorderRadius.circular(15),
                             ),
                           ),
                         ),
@@ -112,9 +108,7 @@ class LoginScreen extends StatelessWidget {
                           alignment: Alignment.centerRight,
                           child: TextButton(
                             onPressed: () {},
-                            child: const Text(
-                              "Forgot Password?",
-                            ),
+                            child: const Text("Forgot Password?"),
                           ),
                         ),
 
@@ -125,15 +119,18 @@ class LoginScreen extends StatelessWidget {
                           height: 55,
                           child: ElevatedButton(
                             onPressed: () {
-                              // Navigate Dashboard
+                              Navigator.pushReplacement(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => const DashboardScreen(),
+                                ),
+                              );
                             },
                             style: ElevatedButton.styleFrom(
-                              backgroundColor:
-                                  Colors.green.shade700,
+                              backgroundColor: Colors.green.shade700,
                               foregroundColor: Colors.white,
                               shape: RoundedRectangleBorder(
-                                borderRadius:
-                                    BorderRadius.circular(15),
+                                borderRadius: BorderRadius.circular(15),
                               ),
                             ),
                             child: const Text(
@@ -149,20 +146,14 @@ class LoginScreen extends StatelessWidget {
                         const SizedBox(height: 20),
 
                         Row(
-                          mainAxisAlignment:
-                              MainAxisAlignment.center,
+                          mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            const Text(
-                              "Don't have an account?",
-                            ),
+                            const Text("Don't have an account?"),
                             TextButton(
                               onPressed: () {},
                               child: const Text(
                                 "Sign Up",
-                                style: TextStyle(
-                                  fontWeight:
-                                      FontWeight.bold,
-                                ),
+                                style: TextStyle(fontWeight: FontWeight.bold),
                               ),
                             ),
                           ],
