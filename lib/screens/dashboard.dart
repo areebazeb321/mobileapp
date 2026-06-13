@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'login_screen.dart';
+import 'profile_screen.dart';
 
 void main() {
   runApp(const MyApp());
@@ -48,100 +49,261 @@ class DashboardScreen extends StatelessWidget {
             tooltip: 'Menu',
           ),
         ),
-        // Removed notification icon from actions
       ),
       drawer: const NavigationDrawer(),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          return SingleChildScrollView(
-            padding: const EdgeInsets.only(bottom: 20),
-            physics: const AlwaysScrollableScrollPhysics(),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: constraints.maxHeight),
-              child: IntrinsicHeight(
-                child: Column(
-                  children: [
-                    // Stats Cards Row
-                    Padding(
-                      padding: const EdgeInsets.all(16.0),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: StatsCard(
-                              title: 'Lost Items',
-                              count: 24,
-                              icon: Icons.search_off,
-                              color: Colors.green.shade700,
-                            ),
+      body: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Colors.green.shade50, Colors.green.shade100, Colors.white],
+          ),
+        ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return SingleChildScrollView(
+              padding: const EdgeInsets.only(bottom: 20),
+              physics: const AlwaysScrollableScrollPhysics(),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: IntrinsicHeight(
+                  child: Column(
+                    children: [
+                      // Welcome Section
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(24),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              Colors.green.shade700,
+                              Colors.green.shade500,
+                            ],
                           ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: StatsCard(
-                              title: 'Found Items',
-                              count: 18,
-                              icon: Icons.check_circle,
-                              color: Colors.green.shade600,
-                            ),
+                          borderRadius: const BorderRadius.only(
+                            bottomLeft: Radius.circular(30),
+                            bottomRight: Radius.circular(30),
                           ),
-                        ],
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Welcome Back!',
+                              style: TextStyle(
+                                fontSize: 28,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.white,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Track your lost and found items easily',
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: Colors.white.withOpacity(0.9),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
 
-                    // Section Title
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16.0,
-                        vertical: 8.0,
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text(
-                            'Recently Found',
-                            style: TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.green,
+                      const SizedBox(height: 20),
+
+                      // Stats Cards Row
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: StatsCard(
+                                title: 'Lost Items',
+                                count: 24,
+                                icon: Icons.search_off,
+                                color: Colors.green.shade700,
+                              ),
                             ),
-                          ),
-                          TextButton(
-                            onPressed: () {
-                              // TODO: Implement view all functionality later
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('View all - Coming Soon!'),
-                                  duration: Duration(seconds: 1),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: StatsCard(
+                                title: 'Found Items',
+                                count: 18,
+                                icon: Icons.check_circle,
+                                color: Colors.green.shade600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      const SizedBox(height: 25),
+
+                      // Section Title
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16.0,
+                          vertical: 8.0,
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text(
+                              'Recently Found',
+                              style: TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.green,
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: () {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('View all - Coming Soon!'),
+                                    duration: Duration(seconds: 1),
+                                  ),
+                                );
+                              },
+                              style: TextButton.styleFrom(
+                                foregroundColor: Colors.green,
+                              ),
+                              child: const Text('See All'),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      // Horizontal List of Recently Found Items
+                      SizedBox(
+                        height: 250,
+                        child: ListView.builder(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.symmetric(horizontal: 12.0),
+                          itemCount: recentlyFoundItems.length,
+                          itemBuilder: (context, index) {
+                            final item = recentlyFoundItems[index];
+                            return RecentlyFoundCard(item: item);
+                          },
+                        ),
+                      ),
+
+                      const SizedBox(height: 20),
+
+                      // Quick Actions Section
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Quick Actions',
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.green,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: _buildQuickActionCard(
+                                    context: context,
+                                    icon: Icons.add_box,
+                                    title: 'Report Lost',
+                                    color: Colors.red.shade400,
+                                    onTap: () {
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        const SnackBar(
+                                          content: Text('Report Lost Item'),
+                                        ),
+                                      );
+                                    },
+                                  ),
                                 ),
-                              );
-                            },
-                            style: TextButton.styleFrom(
-                              foregroundColor: Colors.green,
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: _buildQuickActionCard(
+                                    context: context,
+                                    icon: Icons.check_circle,
+                                    title: 'Report Found',
+                                    color: Colors.green.shade600,
+                                    onTap: () {
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        const SnackBar(
+                                          content: Text('Report Found Item'),
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ),
+                              ],
                             ),
-                            child: const Text('See All'),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
 
-                    // Horizontal List of Recently Found Items
-                    SizedBox(
-                      height: 230,
-                      child: ListView.builder(
-                        scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.symmetric(horizontal: 12.0),
-                        itemCount: recentlyFoundItems.length,
-                        itemBuilder: (context, index) {
-                          final item = recentlyFoundItems[index];
-                          return RecentlyFoundCard(item: item);
-                        },
-                      ),
-                    ),
-                  ],
+                      const SizedBox(height: 30),
+                    ],
+                  ),
                 ),
               ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildQuickActionCard({
+    required BuildContext context,
+    required IconData icon,
+    required String title,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.green.withOpacity(0.1),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
             ),
-          );
-        },
+          ],
+        ),
+        child: Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: color.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(icon, size: 28, color: color),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              title,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: color,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -171,7 +333,7 @@ class NavigationDrawer extends StatelessWidget {
             children: [
               // Drawer Header
               Container(
-                height: 180,
+                height: 200,
                 width: double.infinity,
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
@@ -189,25 +351,25 @@ class NavigationDrawer extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       CircleAvatar(
-                        radius: 40,
+                        radius: 45,
                         backgroundColor: Colors.white,
                         child: Icon(
-                          Icons.search,
-                          size: 40,
+                          Icons.person,
+                          size: 50,
                           color: Colors.green,
                         ),
                       ),
-                      SizedBox(height: 10),
+                      SizedBox(height: 12),
                       Text(
-                        'Lost & Found',
+                        'Ahmed Raza',
                         style: TextStyle(
                           color: Colors.white,
-                          fontSize: 20,
+                          fontSize: 18,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
                       Text(
-                        'Find what you lost',
+                        'ahmed@example.com',
                         style: TextStyle(color: Colors.white70, fontSize: 12),
                       ),
                     ],
@@ -216,7 +378,7 @@ class NavigationDrawer extends StatelessWidget {
               ),
               const SizedBox(height: 10),
 
-              // Drawer Items - Expanded prevents overflow
+              // Drawer Items
               Expanded(
                 child: ListView(
                   padding: EdgeInsets.zero,
@@ -227,6 +389,19 @@ class NavigationDrawer extends StatelessWidget {
                       title: 'Dashboard',
                       onTap: () {
                         Navigator.pop(context);
+                      },
+                    ),
+                    _buildDrawerItem(
+                      context: context,
+                      icon: Icons.person,
+                      title: 'My Profile',
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const ProfileScreen(),
+                          ),
+                        );
                       },
                     ),
                     _buildDrawerItem(
@@ -248,17 +423,6 @@ class NavigationDrawer extends StatelessWidget {
                         Navigator.pop(context);
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(content: Text('Report Found Item')),
-                        );
-                      },
-                    ),
-                    _buildDrawerItem(
-                      context: context,
-                      icon: Icons.history,
-                      title: 'My Reports',
-                      onTap: () {
-                        Navigator.pop(context);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('My Reports')),
                         );
                       },
                     ),
@@ -357,18 +521,42 @@ class StatsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      elevation: 4,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Colors.white, Colors.green.shade50],
+        ),
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.green.withOpacity(0.1),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
       child: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Column(
           children: [
-            Icon(icon, size: 40, color: color),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: color.withOpacity(0.1),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, size: 32, color: color),
+            ),
             const SizedBox(height: 12),
             Text(
               count.toString(),
-              style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
+              style: const TextStyle(
+                fontSize: 32,
+                fontWeight: FontWeight.bold,
+                color: Colors.green,
+              ),
             ),
             const SizedBox(height: 4),
             Text(
@@ -462,14 +650,14 @@ class RecentlyFoundCard extends StatelessWidget {
       margin: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 8.0),
       decoration: BoxDecoration(
         color: item.cardColor,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: Colors.green.shade100, width: 1),
         boxShadow: [
           BoxShadow(
             color: Colors.green.withOpacity(0.1),
             spreadRadius: 1,
-            blurRadius: 4,
-            offset: const Offset(0, 2),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
           ),
         ],
       ),
@@ -480,15 +668,21 @@ class RecentlyFoundCard extends StatelessWidget {
           children: [
             // Icon/Image
             Container(
-              padding: const EdgeInsets.all(8),
+              padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(15),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.green.withOpacity(0.1),
+                    blurRadius: 5,
+                  ),
+                ],
               ),
               child: Image.network(
                 item.imageUrl,
-                height: 40,
-                width: 40,
+                height: 45,
+                width: 45,
                 errorBuilder: (context, error, stackTrace) {
                   return Icon(Icons.search, size: 40, color: Colors.green);
                 },
@@ -506,12 +700,12 @@ class RecentlyFoundCard extends StatelessWidget {
             // Location
             Row(
               children: [
-                Icon(Icons.location_on, size: 14, color: Colors.grey[600]),
+                Icon(Icons.location_on, size: 12, color: Colors.green.shade600),
                 const SizedBox(width: 4),
                 Expanded(
                   child: Text(
                     item.location,
-                    style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                    style: TextStyle(fontSize: 11, color: Colors.grey[600]),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -522,21 +716,21 @@ class RecentlyFoundCard extends StatelessWidget {
             // Time
             Row(
               children: [
-                Icon(Icons.access_time, size: 12, color: Colors.grey[500]),
+                Icon(Icons.access_time, size: 10, color: Colors.grey[500]),
                 const SizedBox(width: 4),
                 Text(
                   item.time,
-                  style: TextStyle(fontSize: 11, color: Colors.grey[500]),
+                  style: TextStyle(fontSize: 10, color: Colors.grey[500]),
                 ),
               ],
             ),
             const SizedBox(height: 8),
             // Status Badge
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: Colors.green.withOpacity(0.2),
-                borderRadius: BorderRadius.circular(12),
+                color: Colors.green.withOpacity(0.15),
+                borderRadius: BorderRadius.circular(15),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
