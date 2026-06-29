@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'login_screen.dart';
 import 'profile_screen.dart';
+import 'Lost_item_screen.dart';
+import 'found_item.dart';
+import 'found_list_screen.dart';
+import 'lost_item_list.dart';
 
 void main() {
   runApp(const MyApp());
@@ -165,6 +169,16 @@ class DashboardScreen extends StatelessWidget {
                                     duration: Duration(seconds: 1),
                                   ),
                                 );
+
+                                Future.delayed(const Duration(seconds: 1), () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) =>
+                                          const FoundItemsListScreen(),
+                                    ),
+                                  );
+                                });
                               },
                               style: TextButton.styleFrom(
                                 foregroundColor: Colors.green,
@@ -409,9 +423,11 @@ class NavigationDrawer extends StatelessWidget {
                       icon: Icons.add_box,
                       title: 'Report Lost Item',
                       onTap: () {
-                        Navigator.pop(context);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Report Lost Item')),
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => ReportLostItemScreen(),
+                          ),
                         );
                       },
                     ),
@@ -420,9 +436,11 @@ class NavigationDrawer extends StatelessWidget {
                       icon: Icons.check_circle,
                       title: 'Report Found Item',
                       onTap: () {
-                        Navigator.pop(context);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Report Found Item')),
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => ReportFoundItemScreen(),
+                          ),
                         );
                       },
                     ),
@@ -431,9 +449,11 @@ class NavigationDrawer extends StatelessWidget {
                       icon: Icons.favorite,
                       title: 'Saved Items',
                       onTap: () {
-                        Navigator.pop(context);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Saved Items')),
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => LostItemsListScreen(),
+                          ),
                         );
                       },
                     ),
