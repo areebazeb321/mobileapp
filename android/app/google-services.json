@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "940218552190",
+    "project_id": "findora-8c78c",
+    "storage_bucket": "findora-8c78c.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:940218552190:android:74da1140fde54f8221ad2f",
+        "android_client_info": {
+          "package_name": "com.example.mobileapp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCKhJopdqKl8-QGBfYLikU0sBXgpanrO9o"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
