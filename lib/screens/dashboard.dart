@@ -5,6 +5,7 @@ import 'Lost_item_screen.dart';
 import 'found_item.dart';
 import 'found_list_screen.dart';
 import 'lost_item_list.dart';
+import 'SearchScreen.dart';
 
 void main() {
   runApp(const MyApp());
@@ -420,13 +421,26 @@ class NavigationDrawer extends StatelessWidget {
                     ),
                     _buildDrawerItem(
                       context: context,
-                      icon: Icons.add_box,
-                      title: 'Report Lost Item',
+                      icon: Icons.person,
+                      title: 'My Profile',
                       onTap: () {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (context) => ReportLostItemScreen(),
+                            builder: (context) => const ProfileScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                    _buildDrawerItem(
+                      context: context,
+                      icon: Icons.add_box,
+                      title: 'Search',
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => SearchScreen(),
                           ),
                         );
                       },
@@ -452,7 +466,7 @@ class NavigationDrawer extends StatelessWidget {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (context) => LostItemsListScreen(),
+                            builder: (context) => const SearchScreen(),
                           ),
                         );
                       },
