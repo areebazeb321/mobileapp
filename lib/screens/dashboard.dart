@@ -422,12 +422,12 @@ class NavigationDrawer extends StatelessWidget {
                     _buildDrawerItem(
                       context: context,
                       icon: Icons.person,
-                      title: 'My Profile',
+                      title: 'Report Lost Items',
                       onTap: () {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (context) => const ProfileScreen(),
+                            builder: (context) => ReportLostItemScreen(),
                           ),
                         );
                       },
@@ -461,12 +461,12 @@ class NavigationDrawer extends StatelessWidget {
                     _buildDrawerItem(
                       context: context,
                       icon: Icons.favorite,
-                      title: 'Saved Items',
+                      title: 'Lost Items List',
                       onTap: () {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (context) => const SearchScreen(),
+                            builder: (context) => LostItemsListScreen(),
                           ),
                         );
                       },
