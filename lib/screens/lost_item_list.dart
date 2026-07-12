@@ -1,47 +1,11 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'dashboard.dart';
+import 'package:provider/provider.dart';
+import '../services/firestore_service.dart';
+import '../models/lost_item.dart';
 
 class LostItemsListScreen extends StatelessWidget {
   const LostItemsListScreen({super.key});
-
-  final List<Map<String, dynamic>> dummyItems = const [
-    {
-      "name": "Black Wallet",
-      "description": "Leather wallet lost near library",
-      "location": "Main Gate",
-      "date": "10/06/2026",
-      "category": "Wallet",
-      "image":
-          "https://images.unsplash.com/photo-1601597111158-2fceff292cdc?auto=format&fit=crop&w=800&q=60",
-    },
-    {
-      "name": "Silver Keys",
-      "description": "Set of 3 keys with keychain",
-      "location": "Parking Area",
-      "date": "09/06/2026",
-      "category": "Keys",
-      "image":
-          "https://images.unsplash.com/photo-1586864387967-d02ef85d93e8?auto=format&fit=crop&w=800&q=60",
-    },
-    {
-      "name": "iPhone",
-      "description": "iPhone 13 lost on bench",
-      "location": "Cafeteria",
-      "date": "08/06/2026",
-      "category": "Phone",
-      "image":
-          "https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?auto=format&fit=crop&w=800&q=60",
-    },
-    {
-      "name": "Student ID Card",
-      "description": "ID card of computer science student",
-      "location": "Hall Entrance",
-      "date": "07/06/2026",
-      "category": "ID Card",
-      "image":
-          "https://images.unsplash.com/photo-1587825140708-dfaf72ae4b04?auto=format&fit=crop&w=800&q=60",
-    },
-  ];
 
   @override
   Widget build(BuildContext context) {
@@ -50,19 +14,85 @@ class LostItemsListScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text("Lost Items"),
         backgroundColor: const Color(0xFF7BC47F),
+        elevation: 0,
       ),
-      body: ListView.builder(
-        padding: const EdgeInsets.all(12),
-        itemCount: dummyItems.length,
-        itemBuilder: (context, index) {
-          final item = dummyItems[index];
-          return _buildItemCard(item);
+      body: Consumer<FirestoreService>(
+        builder: (context, service, child) {
+          return StreamBuilder<List<LostItem>>(
+            stream: service.getLostItems(),
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.error_outline,
+                        size: 64,
+                        color: Colors.red[300],
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        'Error: ${snapshot.error}',
+                        style: TextStyle(color: Colors.red[300]),
+                      ),
+                    ],
+                  ),
+                );
+              }
+
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Center(
+                  child: CircularProgressIndicator(color: Color(0xFF7BC47F)),
+                );
+              }
+
+              final items = snapshot.data ?? [];
+
+              if (items.isEmpty) {
+                return Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.search_off, size: 64, color: Colors.grey[400]),
+                      const SizedBox(height: 16),
+                      Text(
+                        'No lost items reported yet',
+                        style: TextStyle(fontSize: 18, color: Colors.grey[600]),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Tap the + button to report a lost item',
+                        style: TextStyle(fontSize: 14, color: Colors.grey[400]),
+                      ),
+                    ],
+                  ),
+                );
+              }
+
+              return ListView.builder(
+                padding: const EdgeInsets.all(12),
+                itemCount: items.length,
+                itemBuilder: (context, index) {
+                  final item = items[index];
+                  return _buildItemCard(item);
+                },
+              );
+            },
+          );
         },
+      ),
+      floatingActionButton: FloatingActionButton(
+        backgroundColor: const Color(0xFF4CAF50),
+        onPressed: () {
+          Navigator.pushNamed(context, '/report_lost');
+        },
+        child: const Icon(Icons.add, color: Colors.white),
       ),
     );
   }
 
-  Widget _buildItemCard(Map<String, dynamic> item) {
+  Widget _buildItemCard(LostItem item) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(12),
@@ -74,41 +104,57 @@ class LostItemsListScreen extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // LEFT IMAGE
+          // Image - Check if Base64 exists first
           ClipRRect(
             borderRadius: BorderRadius.circular(12),
-            child: Image.network(
-              item["image"],
-              height: 80,
-              width: 80,
-              fit: BoxFit.cover,
-            ),
+            child: item.imageBase64 != null
+                ? Image.memory(
+                    base64Decode(item.imageBase64!),
+                    height: 80,
+                    width: 80,
+                    fit: BoxFit.cover,
+                  )
+                : Image.network(
+                    item.imageUrl,
+                    height: 80,
+                    width: 80,
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) {
+                      return Container(
+                        height: 80,
+                        width: 80,
+                        color: Colors.green[100],
+                        child: const Icon(
+                          Icons.image_not_supported,
+                          color: Colors.grey,
+                        ),
+                      );
+                    },
+                  ),
           ),
 
           const SizedBox(width: 12),
 
-          // RIGHT TEXT
+          // Details
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  item["name"],
+                  item.title,
                   style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-
                 const SizedBox(height: 4),
-
                 Text(
-                  item["description"],
+                  item.description,
                   style: TextStyle(color: Colors.grey.shade700, fontSize: 13),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                 ),
-
                 const SizedBox(height: 8),
-
                 Row(
                   children: [
                     const Icon(
@@ -117,12 +163,15 @@ class LostItemsListScreen extends StatelessWidget {
                       color: Colors.green,
                     ),
                     const SizedBox(width: 4),
-                    Expanded(child: Text(item["location"])),
+                    Expanded(
+                      child: Text(
+                        item.location,
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                    ),
                   ],
                 ),
-
                 const SizedBox(height: 4),
-
                 Row(
                   children: [
                     const Icon(
@@ -131,7 +180,29 @@ class LostItemsListScreen extends StatelessWidget {
                       color: Colors.green,
                     ),
                     const SizedBox(width: 4),
-                    Text(item["date"]),
+                    Text(
+                      '${item.date.day}/${item.date.month}/${item.date.year}',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    const Spacer(),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: _getStatusColor(item.status).withOpacity(0.2),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        item.status,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: _getStatusColor(item.status),
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ],
@@ -140,5 +211,20 @@ class LostItemsListScreen extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  Color _getStatusColor(String status) {
+    switch (status) {
+      case 'Lost':
+        return Colors.orange;
+      case 'Found':
+        return Colors.green;
+      case 'Claimed':
+        return Colors.blue;
+      case 'Returned':
+        return Colors.purple;
+      default:
+        return Colors.grey;
+    }
   }
 }
