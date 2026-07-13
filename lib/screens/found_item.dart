@@ -1,5 +1,11 @@
+import 'dart:typed_data';
+import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'dashboard.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import '../services/firestore_service.dart';
+import '../models/found_item.dart';
+import 'found_list_screen.dart';
 
 class ReportFoundItemScreen extends StatefulWidget {
   const ReportFoundItemScreen({super.key});
@@ -9,21 +15,171 @@ class ReportFoundItemScreen extends StatefulWidget {
 }
 
 class _ReportFoundItemScreenState extends State<ReportFoundItemScreen> {
-  DateTime? selectedDate;
+  final _formKey = GlobalKey<FormState>();
+  final _titleController = TextEditingController();
+  final _descriptionController = TextEditingController();
+  final _locationController = TextEditingController();
+  DateTime? _selectedDate;
+  String _selectedCategory = 'Electronics';
+  Uint8List? _selectedImageBytes;
+  String? _selectedImageName;
+  bool _isLoading = false;
 
-  Future<void> pickDate() async {
+  final List<String> _categories = [
+    'Electronics',
+    'Documents',
+    'Accessories',
+    'Clothing',
+    'Books',
+    'Bags',
+    'Jewelry',
+    'Other',
+  ];
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _descriptionController.dispose();
+    _locationController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickImage() async {
+    try {
+      final picker = ImagePicker();
+      final pickedFile = await picker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 512,
+        maxHeight: 512,
+        imageQuality: 70,
+      );
+
+      if (pickedFile != null) {
+        final bytes = await pickedFile.readAsBytes();
+        setState(() {
+          _selectedImageBytes = bytes;
+          _selectedImageName = pickedFile.name;
+        });
+      }
+    } catch (e) {
+      _showSnackBar('Error picking image: $e', Colors.red);
+    }
+  }
+
+  Future<void> _pickDate() async {
     final picked = await showDatePicker(
       context: context,
       initialDate: DateTime.now(),
-      firstDate: DateTime(2000),
-      lastDate: DateTime(2100),
+      firstDate: DateTime(2020),
+      lastDate: DateTime.now(),
     );
 
     if (picked != null) {
       setState(() {
-        selectedDate = picked;
+        _selectedDate = picked;
       });
     }
+  }
+
+  Future<void> _submitFoundItem() async {
+    if (!_formKey.currentState!.validate()) {
+      return;
+    }
+
+    if (_selectedDate == null) {
+      _showSnackBar('Please select the date you found the item', Colors.orange);
+      return;
+    }
+
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
+      final auth = FirebaseAuth.instance;
+      final user = auth.currentUser;
+      if (user == null) {
+        _showSnackBar('Please login first', Colors.red);
+        return;
+      }
+
+      // ✅ Convert image to Base64 if selected
+      String? imageBase64;
+      String imageUrl =
+          'https://via.placeholder.com/200x200/4CAF50/FFFFFF?text=Found';
+
+      if (_selectedImageBytes != null) {
+        imageBase64 = base64Encode(_selectedImageBytes!);
+        imageUrl = 'data:image/jpeg;base64,$imageBase64';
+      }
+
+      final foundItem = FoundItem(
+        id: '',
+        title: _titleController.text.trim(),
+        description: _descriptionController.text.trim(),
+        category: _selectedCategory,
+        location: _locationController.text.trim(),
+        date: _selectedDate!,
+        imageUrl: imageUrl,
+        imageBase64: imageBase64,
+        userId: user.uid,
+        userEmail: user.email ?? '',
+        status: 'Found',
+        createdAt: DateTime.now(),
+      );
+
+      final firestoreService = FirestoreService();
+      await firestoreService.addFoundItem(foundItem);
+
+      _showSnackBar('Found item reported successfully!', Colors.green);
+
+      if (mounted) {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (context) => const FoundItemsListScreen()),
+        );
+      }
+    } catch (e) {
+      _showSnackBar('Error: $e', Colors.red);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
+  }
+
+  void _showSnackBar(String message, Color color) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: color,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  Widget _buildImagePreview() {
+    if (_selectedImageBytes == null) {
+      return const Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.camera_alt, size: 40, color: Colors.green),
+          SizedBox(height: 8),
+          Text("Tap to upload image", style: TextStyle(color: Colors.green)),
+        ],
+      );
+    }
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(16),
+      child: Image.memory(
+        _selectedImageBytes!,
+        fit: BoxFit.cover,
+        width: double.infinity,
+      ),
+    );
   }
 
   @override
@@ -33,112 +189,185 @@ class _ReportFoundItemScreenState extends State<ReportFoundItemScreen> {
       appBar: AppBar(
         backgroundColor: const Color(0xFF7BC47F),
         title: const Text("Report Found Item"),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            // Image Upload Box
-            Container(
-              height: 180,
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: const Color(0xFFE8F5E9),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.green),
-              ),
-              child: const Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.camera_alt, size: 40, color: Colors.green),
-                  SizedBox(height: 8),
-                  Text("Upload Found Item Image"),
-                ],
+        elevation: 0,
+        actions: [
+          if (_isLoading)
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: CircularProgressIndicator(
+                color: Colors.white,
+                strokeWidth: 2,
               ),
             ),
+        ],
+      ),
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  children: [
+                    // Image Upload
+                    GestureDetector(
+                      onTap: _pickImage,
+                      child: Container(
+                        height: 180,
+                        width: double.infinity,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE8F5E9),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: Colors.green, width: 2),
+                        ),
+                        child: _buildImagePreview(),
+                      ),
+                    ),
 
-            const SizedBox(height: 20),
+                    const SizedBox(height: 20),
 
-            _buildField("Item Name"),
+                    // Title
+                    TextFormField(
+                      controller: _titleController,
+                      decoration: const InputDecoration(
+                        labelText: 'Item Name',
+                        hintText: 'What did you find?',
+                        border: OutlineInputBorder(),
+                        prefixIcon: Icon(Icons.title),
+                      ),
+                      validator: (value) {
+                        if (value == null || value.isEmpty) {
+                          return 'Please enter item name';
+                        }
+                        return null;
+                      },
+                    ),
 
-            const SizedBox(height: 12),
+                    const SizedBox(height: 12),
 
-            _buildField("Description"),
+                    // Category Dropdown
+                    DropdownButtonFormField<String>(
+                      value: _selectedCategory,
+                      decoration: const InputDecoration(
+                        labelText: 'Category',
+                        border: OutlineInputBorder(),
+                        prefixIcon: Icon(Icons.category),
+                      ),
+                      items: _categories.map((category) {
+                        return DropdownMenuItem<String>(
+                          value: category,
+                          child: Text(category),
+                        );
+                      }).toList(),
+                      onChanged: (value) {
+                        setState(() {
+                          _selectedCategory = value!;
+                        });
+                      },
+                    ),
 
-            const SizedBox(height: 12),
+                    const SizedBox(height: 12),
 
-            _buildField("Last Seen Location"),
+                    // Description
+                    TextFormField(
+                      controller: _descriptionController,
+                      maxLines: 3,
+                      decoration: const InputDecoration(
+                        labelText: 'Description',
+                        hintText: 'Describe the item in detail...',
+                        border: OutlineInputBorder(),
+                        prefixIcon: Icon(Icons.description),
+                        alignLabelWithHint: true,
+                      ),
+                      validator: (value) {
+                        if (value == null || value.isEmpty) {
+                          return 'Please enter description';
+                        }
+                        return null;
+                      },
+                    ),
 
-            const SizedBox(height: 12),
+                    const SizedBox(height: 12),
 
-            // Date Picker
-            GestureDetector(
-              onTap: pickDate,
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE8F5E9),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.green),
-                ),
-                child: Text(
-                  selectedDate == null
-                      ? "Select Date Found"
-                      : "${selectedDate!.day}/${selectedDate!.month}/${selectedDate!.year}",
+                    // Location
+                    TextFormField(
+                      controller: _locationController,
+                      decoration: const InputDecoration(
+                        labelText: 'Found Location',
+                        hintText: 'Where did you find it?',
+                        border: OutlineInputBorder(),
+                        prefixIcon: Icon(Icons.location_on),
+                      ),
+                      validator: (value) {
+                        if (value == null || value.isEmpty) {
+                          return 'Please enter location';
+                        }
+                        return null;
+                      },
+                    ),
+
+                    const SizedBox(height: 12),
+
+                    // Date Picker
+                    GestureDetector(
+                      onTap: _pickDate,
+                      child: Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE8F5E9),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: Colors.green),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.calendar_today,
+                              color: Colors.green,
+                            ),
+                            const SizedBox(width: 12),
+                            Text(
+                              _selectedDate == null
+                                  ? "Select Date Found"
+                                  : "${_selectedDate!.day}/${_selectedDate!.month}/${_selectedDate!.year}",
+                              style: TextStyle(
+                                color: _selectedDate == null
+                                    ? Colors.grey
+                                    : Colors.black,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+
+                    const SizedBox(height: 20),
+
+                    // Submit Button
+                    SizedBox(
+                      width: double.infinity,
+                      height: 50,
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF4CAF50),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        onPressed: _isLoading ? null : _submitFoundItem,
+                        child: Text(
+                          _isLoading ? "Submitting..." : "Submit Found Report",
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
-
-            const SizedBox(height: 12),
-
-            // Submit Button
-            SizedBox(
-              width: double.infinity,
-              height: 50,
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF4CAF50),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                onPressed: () {
-                  // Replace with your navigation screen
-                  // Navigator.push(
-                  //   context,
-                  //   MaterialPageRoute(
-                  //     builder: (context) => const FoundItemsListScreen(),
-                  //   ),
-                  // );
-
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text("Submit Pressed")),
-                  );
-                },
-                child: const Text(
-                  "Submit Found Report",
-                  style: TextStyle(color: Colors.white),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildField(String hint) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      decoration: BoxDecoration(
-        color: const Color(0xFFE8F5E9),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.green),
-      ),
-      child: TextField(
-        decoration: InputDecoration(border: InputBorder.none, hintText: hint),
-      ),
     );
   }
 }
