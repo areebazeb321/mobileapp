@@ -1,4 +1,8 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'login_screen.dart';
 import 'profile_screen.dart';
 import 'Lost_item_screen.dart';
@@ -7,34 +11,23 @@ import 'found_list_screen.dart';
 import 'lost_item_list.dart';
 import 'SearchScreen.dart';
 import 'notificationScreen.dart';
+import '../services/firestore_service.dart';
+import '../models/lost_item.dart';
+import '../models/found_item.dart';
 
-void main() {
-  runApp(const MyApp());
-}
-
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Lost & Found',
-      theme: ThemeData(
-        primarySwatch: Colors.green,
-        useMaterial3: true,
-        scaffoldBackgroundColor: Colors.green.shade50,
-      ),
-      home: const DashboardScreen(),
-      debugShowCheckedModeBanner: false,
-    );
-  }
-}
-
-class DashboardScreen extends StatelessWidget {
+class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
 
   @override
+  State<DashboardScreen> createState() => _DashboardScreenState();
+}
+
+class _DashboardScreenState extends State<DashboardScreen> {
+  @override
   Widget build(BuildContext context) {
+    final firestoreService = Provider.of<FirestoreService>(context);
+    final user = FirebaseAuth.instance.currentUser;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text(
@@ -71,74 +64,82 @@ class DashboardScreen extends StatelessWidget {
           ),
         ),
         actions: [
-          Stack(
-            clipBehavior: Clip.none,
-            children: [
-              IconButton(
-                icon: Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: Colors.green.shade50,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(
-                    Icons.notifications_outlined,
-                    color: Colors.green.shade700,
-                    size: 24,
-                  ),
-                ),
-                // In your notification icon onPressed:
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const NotificationScreen(),
-                    ),
-                  );
-                },
-                splashRadius: 24,
-              ),
-              Positioned(
-                right: 2,
-                top: 2,
-                child: Container(
-                  padding: const EdgeInsets.all(3),
-                  decoration: BoxDecoration(
-                    color: Colors.red.shade600,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 2),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.red.shade200.withOpacity(0.5),
-                        blurRadius: 4,
-                        spreadRadius: 1,
+          // Notification Icon with Real Count
+          StreamBuilder<QuerySnapshot>(
+            stream: firestoreService.getNotifications(user?.uid ?? ''),
+            builder: (context, snapshot) {
+              int unreadCount = 0;
+              if (snapshot.hasData) {
+                unreadCount = snapshot.data!.docs
+                    .where((doc) => doc['isRead'] == false)
+                    .length;
+              }
+              return Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  IconButton(
+                    icon: Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: Colors.green.shade50,
+                        borderRadius: BorderRadius.circular(12),
                       ),
-                    ],
-                  ),
-                  constraints: const BoxConstraints(
-                    minWidth: 18,
-                    minHeight: 18,
-                  ),
-                  child: const Text(
-                    '3',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                      height: 1,
+                      child: Icon(
+                        Icons.notifications_outlined,
+                        color: Colors.green.shade700,
+                        size: 24,
+                      ),
                     ),
-                    textAlign: TextAlign.center,
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const NotificationScreen(),
+                        ),
+                      );
+                    },
+                    splashRadius: 24,
                   ),
-                ),
-              ),
-            ],
+                  if (unreadCount > 0)
+                    Positioned(
+                      right: 2,
+                      top: 2,
+                      child: Container(
+                        padding: const EdgeInsets.all(3),
+                        decoration: BoxDecoration(
+                          color: Colors.red.shade600,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 2),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.red.shade200.withOpacity(0.5),
+                              blurRadius: 4,
+                              spreadRadius: 1,
+                            ),
+                          ],
+                        ),
+                        constraints: const BoxConstraints(
+                          minWidth: 18,
+                          minHeight: 18,
+                        ),
+                        child: Text(
+                          unreadCount > 9 ? '9+' : '$unreadCount',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            height: 1,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
           ),
           const SizedBox(width: 12),
         ],
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(0),
-          child: Container(),
-        ),
       ),
       drawer: const NavigationDrawer(),
       body: Container(
@@ -196,9 +197,9 @@ class DashboardScreen extends StatelessWidget {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text(
-                                    'Welcome Back!',
-                                    style: TextStyle(
+                                  Text(
+                                    'Welcome ${user?.displayName ?? 'User'}!',
+                                    style: const TextStyle(
                                       fontSize: 26,
                                       fontWeight: FontWeight.bold,
                                       color: Colors.white,
@@ -223,37 +224,55 @@ class DashboardScreen extends StatelessWidget {
 
                       const SizedBox(height: 28),
 
-                      // Stats Row - Using StatsCard widget
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 0),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: StatsCard(
-                                title: 'Lost Items',
-                                count: 24,
-                                icon: Icons.search_off,
-                                color: Colors.green.shade700,
-                              ),
-                            ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: StatsCard(
-                                title: 'Found Items',
-                                count: 18,
-                                icon: Icons.check_circle,
-                                color: Colors.green.shade600,
-                              ),
-                            ),
-                          ],
-                        ),
+                      // Stats Cards - REAL DATA
+                      StreamBuilder<List<LostItem>>(
+                        stream: firestoreService.getLostItems(),
+                        builder: (context, lostSnapshot) {
+                          final lostCount = lostSnapshot.hasData
+                              ? lostSnapshot.data!.length
+                              : 0;
+
+                          return StreamBuilder<List<FoundItem>>(
+                            stream: firestoreService.getFoundItems(),
+                            builder: (context, foundSnapshot) {
+                              final foundCount = foundSnapshot.hasData
+                                  ? foundSnapshot.data!.length
+                                  : 0;
+
+                              return Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 0,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: StatsCard(
+                                        title: 'Lost Items',
+                                        count: lostCount,
+                                        icon: Icons.search_off,
+                                        color: Colors.green.shade700,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 16),
+                                    Expanded(
+                                      child: StatsCard(
+                                        title: 'Found Items',
+                                        count: foundCount,
+                                        icon: Icons.check_circle,
+                                        color: Colors.green.shade600,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
+                          );
+                        },
                       ),
 
                       const SizedBox(height: 28),
 
-                      const SizedBox(height: 25),
-
-                      // Section Title - Recently Found
+                      // Section Title - Recently Found (REAL DATA)
                       Padding(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 0,
@@ -272,22 +291,13 @@ class DashboardScreen extends StatelessWidget {
                             ),
                             TextButton(
                               onPressed: () {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('View all - Coming Soon!'),
-                                    duration: Duration(seconds: 1),
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) =>
+                                        const FoundItemsListScreen(),
                                   ),
                                 );
-
-                                Future.delayed(const Duration(seconds: 1), () {
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (context) =>
-                                          const FoundItemsListScreen(),
-                                    ),
-                                  );
-                                });
                               },
                               style: TextButton.styleFrom(
                                 foregroundColor: Colors.green,
@@ -298,18 +308,79 @@ class DashboardScreen extends StatelessWidget {
                         ),
                       ),
 
-                      // Horizontal List of Recently Found Items
-                      SizedBox(
-                        height: 250,
-                        child: ListView.builder(
-                          scrollDirection: Axis.horizontal,
-                          padding: const EdgeInsets.symmetric(horizontal: 0),
-                          itemCount: recentlyFoundItems.length,
-                          itemBuilder: (context, index) {
-                            final item = recentlyFoundItems[index];
-                            return RecentlyFoundCard(item: item);
-                          },
-                        ),
+                      // Horizontal List - REAL DATA
+                      StreamBuilder<List<FoundItem>>(
+                        stream: firestoreService.getFoundItems(),
+                        builder: (context, snapshot) {
+                          if (snapshot.hasError) {
+                            return SizedBox(
+                              height: 200,
+                              child: Center(
+                                child: Text(
+                                  'Error: ${snapshot.error}',
+                                  style: TextStyle(color: Colors.red[300]),
+                                ),
+                              ),
+                            );
+                          }
+
+                          if (snapshot.connectionState ==
+                              ConnectionState.waiting) {
+                            return const SizedBox(
+                              height: 200,
+                              child: Center(
+                                child: CircularProgressIndicator(
+                                  color: Colors.green,
+                                ),
+                              ),
+                            );
+                          }
+
+                          final items = snapshot.data ?? [];
+
+                          if (items.isEmpty) {
+                            return SizedBox(
+                              height: 200,
+                              child: Center(
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(
+                                      Icons.inbox,
+                                      size: 48,
+                                      color: Colors.grey[400],
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      'No found items yet',
+                                      style: TextStyle(
+                                        color: Colors.grey[500],
+                                        fontSize: 14,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          }
+
+                          final displayItems = items.take(5).toList();
+
+                          return SizedBox(
+                            height: 250,
+                            child: ListView.builder(
+                              scrollDirection: Axis.horizontal,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 0,
+                              ),
+                              itemCount: displayItems.length,
+                              itemBuilder: (context, index) {
+                                final item = displayItems[index];
+                                return RecentlyFoundCard(item: item);
+                              },
+                            ),
+                          );
+                        },
                       ),
 
                       const SizedBox(height: 20),
@@ -338,11 +409,11 @@ class DashboardScreen extends StatelessWidget {
                                     title: 'Report Lost',
                                     color: Colors.red.shade400,
                                     onTap: () {
-                                      ScaffoldMessenger.of(
+                                      Navigator.push(
                                         context,
-                                      ).showSnackBar(
-                                        const SnackBar(
-                                          content: Text('Report Lost Item'),
+                                        MaterialPageRoute(
+                                          builder: (context) =>
+                                              const ReportLostItemScreen(),
                                         ),
                                       );
                                     },
@@ -356,11 +427,11 @@ class DashboardScreen extends StatelessWidget {
                                     title: 'Report Found',
                                     color: Colors.green.shade600,
                                     onTap: () {
-                                      ScaffoldMessenger.of(
+                                      Navigator.push(
                                         context,
-                                      ).showSnackBar(
-                                        const SnackBar(
-                                          content: Text('Report Found Item'),
+                                        MaterialPageRoute(
+                                          builder: (context) =>
+                                              const ReportFoundItemScreen(),
                                         ),
                                       );
                                     },
@@ -438,6 +509,8 @@ class NavigationDrawer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final user = FirebaseAuth.instance.currentUser;
+
     return Drawer(
       child: Container(
         decoration: BoxDecoration(
@@ -469,7 +542,7 @@ class NavigationDrawer extends StatelessWidget {
                     bottomRight: Radius.circular(30),
                   ),
                 ),
-                child: const Center(
+                child: Center(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -482,18 +555,21 @@ class NavigationDrawer extends StatelessWidget {
                           color: Colors.green,
                         ),
                       ),
-                      SizedBox(height: 12),
+                      const SizedBox(height: 12),
                       Text(
-                        'Ahmed Raza',
-                        style: TextStyle(
+                        user?.displayName ?? 'User',
+                        style: const TextStyle(
                           color: Colors.white,
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
                       Text(
-                        'ahmed@example.com',
-                        style: TextStyle(color: Colors.white70, fontSize: 12),
+                        user?.email ?? 'user@example.com',
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 12,
+                        ),
                       ),
                     ],
                   ),
@@ -529,52 +605,39 @@ class NavigationDrawer extends StatelessWidget {
                     ),
                     _buildDrawerItem(
                       context: context,
-                      icon: Icons.person,
-                      title: 'Report Lost Items',
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => ReportLostItemScreen(),
-                          ),
-                        );
-                      },
-                    ),
-                    _buildDrawerItem(
-                      context: context,
-                      icon: Icons.add_box,
+                      icon: Icons.search,
                       title: 'Search',
                       onTap: () {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (context) => SearchScreen(),
+                            builder: (context) => const SearchScreen(),
                           ),
                         );
                       },
                     ),
                     _buildDrawerItem(
                       context: context,
-                      icon: Icons.check_circle,
-                      title: 'Report Found Item',
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => ReportFoundItemScreen(),
-                          ),
-                        );
-                      },
-                    ),
-                    _buildDrawerItem(
-                      context: context,
-                      icon: Icons.favorite,
+                      icon: Icons.list_alt,
                       title: 'Lost Items List',
                       onTap: () {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (context) => LostItemsListScreen(),
+                            builder: (context) => const LostItemsListScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                    _buildDrawerItem(
+                      context: context,
+                      icon: Icons.list_alt,
+                      title: 'Found Items List',
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const FoundItemsListScreen(),
                           ),
                         );
                       },
@@ -587,7 +650,9 @@ class NavigationDrawer extends StatelessWidget {
                       onTap: () {
                         Navigator.pop(context);
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Settings')),
+                          const SnackBar(
+                            content: Text('Settings Coming Soon!'),
+                          ),
                         );
                       },
                     ),
@@ -715,69 +780,6 @@ class StatsCard extends StatelessWidget {
   }
 }
 
-// Recently Found Item Model
-class FoundItem {
-  final String name;
-  final String location;
-  final String time;
-  final String imageUrl;
-  final Color cardColor;
-
-  FoundItem({
-    required this.name,
-    required this.location,
-    required this.time,
-    required this.imageUrl,
-    required this.cardColor,
-  });
-}
-
-// Dummy Data
-final List<FoundItem> recentlyFoundItems = [
-  FoundItem(
-    name: 'Student ID Card',
-    location: 'Library',
-    time: '2 hours ago',
-    imageUrl: 'https://cdn-icons-png.flaticon.com/512/1674/1674810.png',
-    cardColor: const Color(0xFFE8F5E9),
-  ),
-  FoundItem(
-    name: 'iPhone 14',
-    location: 'Cafeteria',
-    time: '5 hours ago',
-    imageUrl: 'https://cdn-icons-png.flaticon.com/512/1795/1795839.png',
-    cardColor: const Color(0xFFC8E6C9),
-  ),
-  FoundItem(
-    name: 'Wallet',
-    location: 'Parking Lot',
-    time: 'Yesterday',
-    imageUrl: 'https://cdn-icons-png.flaticon.com/512/3038/3038493.png',
-    cardColor: const Color(0xFFE8F5E9),
-  ),
-  FoundItem(
-    name: 'Backpack',
-    location: 'Gym',
-    time: 'Yesterday',
-    imageUrl: 'https://cdn-icons-png.flaticon.com/512/263/263141.png',
-    cardColor: const Color(0xFFC8E6C9),
-  ),
-  FoundItem(
-    name: 'Water Bottle',
-    location: 'Conference Room',
-    time: '2 days ago',
-    imageUrl: 'https://cdn-icons-png.flaticon.com/512/3093/3093378.png',
-    cardColor: const Color(0xFFE8F5E9),
-  ),
-  FoundItem(
-    name: 'Laptop Charger',
-    location: 'Computer Lab',
-    time: '2 days ago',
-    imageUrl: 'https://cdn-icons-png.flaticon.com/512/478/478154.png',
-    cardColor: const Color(0xFFC8E6C9),
-  ),
-];
-
 // Recently Found Card Widget
 class RecentlyFoundCard extends StatelessWidget {
   final FoundItem item;
@@ -786,11 +788,23 @@ class RecentlyFoundCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Color getCardColor() {
+      final colors = [
+        const Color(0xFFE8F5E9),
+        const Color(0xFFC8E6C9),
+        const Color(0xFFF1F8E9),
+        const Color(0xFFE0F2F1),
+        const Color(0xFFF3E5F5),
+      ];
+      final index = item.category.hashCode.abs() % colors.length;
+      return colors[index];
+    }
+
     return Container(
       width: 200,
       margin: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 8.0),
       decoration: BoxDecoration(
-        color: item.cardColor,
+        color: getCardColor(),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: Colors.green.shade100, width: 1),
         boxShadow: [
@@ -807,7 +821,7 @@ class RecentlyFoundCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Icon/Image
+            // Image
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
@@ -820,19 +834,37 @@ class RecentlyFoundCard extends StatelessWidget {
                   ),
                 ],
               ),
-              child: Image.network(
-                item.imageUrl,
-                height: 45,
-                width: 45,
-                errorBuilder: (context, error, stackTrace) {
-                  return Icon(Icons.search, size: 40, color: Colors.green);
-                },
-              ),
+              child: item.imageBase64 != null
+                  ? Image.memory(
+                      base64Decode(item.imageBase64!),
+                      height: 45,
+                      width: 45,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) {
+                        return Icon(
+                          Icons.search,
+                          size: 40,
+                          color: Colors.green,
+                        );
+                      },
+                    )
+                  : Image.network(
+                      item.imageUrl,
+                      height: 45,
+                      width: 45,
+                      errorBuilder: (context, error, stackTrace) {
+                        return Icon(
+                          Icons.search,
+                          size: 40,
+                          color: Colors.green,
+                        );
+                      },
+                    ),
             ),
             const SizedBox(height: 12),
             // Item Name
             Text(
-              item.name,
+              item.title,
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -854,13 +886,13 @@ class RecentlyFoundCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 4),
-            // Time
+            // Date
             Row(
               children: [
-                Icon(Icons.access_time, size: 10, color: Colors.grey[500]),
+                Icon(Icons.calendar_today, size: 10, color: Colors.grey[500]),
                 const SizedBox(width: 4),
                 Text(
-                  item.time,
+                  '${item.date.day}/${item.date.month}/${item.date.year}',
                   style: TextStyle(fontSize: 10, color: Colors.grey[500]),
                 ),
               ],
@@ -883,7 +915,7 @@ class RecentlyFoundCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 4),
                   Text(
-                    'Found',
+                    item.status,
                     style: TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.bold,
@@ -900,6 +932,7 @@ class RecentlyFoundCard extends StatelessWidget {
   }
 }
 
+// Logout Dialog
 class LogoutDialog extends StatelessWidget {
   const LogoutDialog({super.key});
 
@@ -932,7 +965,6 @@ class LogoutDialog extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // Animated Icon
                   TweenAnimationBuilder(
                     duration: const Duration(milliseconds: 500),
                     tween: Tween<double>(begin: 0, end: 1),
@@ -969,7 +1001,6 @@ class LogoutDialog extends StatelessWidget {
                     },
                   ),
                   const SizedBox(height: 24),
-
                   const Text(
                     'Logout',
                     style: TextStyle(
@@ -979,7 +1010,6 @@ class LogoutDialog extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 8),
-
                   Text(
                     'Are you sure you want to logout?',
                     style: TextStyle(
@@ -990,7 +1020,6 @@ class LogoutDialog extends StatelessWidget {
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 24),
-
                   Row(
                     children: [
                       Expanded(
@@ -1019,7 +1048,6 @@ class LogoutDialog extends StatelessWidget {
                       Expanded(
                         child: ElevatedButton(
                           onPressed: () {
-                            Navigator.of(context).pop(); // Close dialog
                             _performLogout(context);
                           },
                           style: ElevatedButton.styleFrom(
@@ -1051,22 +1079,35 @@ class LogoutDialog extends StatelessWidget {
     );
   }
 
-  void _performLogout(BuildContext context) {
-    // Show loading
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) =>
-          const Center(child: CircularProgressIndicator(color: Colors.green)),
-    );
-
-    // Simulate logout
-    Future.delayed(const Duration(seconds: 2), () {
-      Navigator.of(context).pop(); // Close loading
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (context) => const LoginScreen()),
+  void _performLogout(BuildContext context) async {
+    try {
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) =>
+            const Center(child: CircularProgressIndicator(color: Colors.green)),
       );
-    });
+
+      await FirebaseAuth.instance.signOut();
+
+      if (context.mounted) {
+        Navigator.of(context).pop();
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (context) => const LoginScreen()),
+          (route) => false,
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        Navigator.of(context).pop();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error logging out: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
   }
 }

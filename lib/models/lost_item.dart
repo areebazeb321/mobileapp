@@ -8,8 +8,9 @@ class LostItem {
   final String location;
   final DateTime date;
   final String imageUrl;
-  final String? imageBase64; // ← NEW: Store image as Base64
+  final String? imageBase64;
   final String userId;
+  final String userEmail; // ← ADDED
   final String status;
   final DateTime createdAt;
 
@@ -21,8 +22,9 @@ class LostItem {
     required this.location,
     required this.date,
     required this.imageUrl,
-    this.imageBase64, // ← NEW
+    this.imageBase64,
     required this.userId,
+    required this.userEmail, // ← ADDED
     required this.status,
     required this.createdAt,
   });
@@ -37,8 +39,9 @@ class LostItem {
       location: data['location'] ?? '',
       date: (data['date'] as Timestamp).toDate(),
       imageUrl: data['imageUrl'] ?? '',
-      imageBase64: data['imageBase64'], // ← NEW
+      imageBase64: data['imageBase64'],
       userId: data['userId'] ?? '',
+      userEmail: data['userEmail'] ?? '', // ← ADDED
       status: data['status'] ?? 'Lost',
       createdAt: (data['createdAt'] as Timestamp).toDate(),
     );
@@ -52,8 +55,9 @@ class LostItem {
       'location': location,
       'date': Timestamp.fromDate(date),
       'imageUrl': imageUrl,
-      'imageBase64': imageBase64, // ← NEW
+      'imageBase64': imageBase64,
       'userId': userId,
+      'userEmail': userEmail, // ← ADDED
       'status': status,
       'createdAt': Timestamp.fromDate(createdAt),
     };
@@ -68,6 +72,7 @@ class LostItem {
     String? imageUrl,
     String? imageBase64,
     String? userId,
+    String? userEmail, // ← ADDED
     String? status,
     DateTime? createdAt,
   }) {
@@ -81,6 +86,7 @@ class LostItem {
       imageUrl: imageUrl ?? this.imageUrl,
       imageBase64: imageBase64 ?? this.imageBase64,
       userId: userId ?? this.userId,
+      userEmail: userEmail ?? this.userEmail, // ← ADDED
       status: status ?? this.status,
       createdAt: createdAt ?? this.createdAt,
     );
