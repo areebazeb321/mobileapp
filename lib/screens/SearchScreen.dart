@@ -5,9 +5,11 @@ import 'package:provider/provider.dart';
 import '../services/firestore_service.dart';
 import '../models/lost_item.dart';
 import '../models/found_item.dart';
-
-const Color kBrandGreen = Color(0xFF7BC47F);
-const Color kBrandGreenDark = Color(0xFF4CAF50);
+import 'dashboard.dart';
+import 'notificationScreen.dart';
+import 'profile_screen.dart';
+import 'Lost_item_screen.dart';
+import 'found_item.dart';
 
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key});
@@ -16,31 +18,27 @@ class SearchScreen extends StatefulWidget {
   State<SearchScreen> createState() => _SearchScreenState();
 }
 
-class _SearchScreenState extends State<SearchScreen>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tabController;
+class _SearchScreenState extends State<SearchScreen> {
   final TextEditingController _searchController = TextEditingController();
 
   Timer? _debounce;
   String _query = '';
   DateTime? _selectedDate;
-  String? _lostStatusFilter; // null = All
-  String? _foundStatusFilter; // null = All
+  String? _typeFilter; // null = All, 'lost', 'found'
+  String? _statusFilter; // null = All
 
   final List<String> _recentSearches = [];
 
-  static const List<String> _lostStatuses = [
+  static const List<String> _allStatuses = [
     'Lost',
     'Found',
     'Claimed',
     'Returned',
   ];
-  static const List<String> _foundStatuses = ['Found', 'Claimed', 'Returned'];
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
     _searchController.addListener(_onSearchChanged);
   }
 
@@ -48,7 +46,6 @@ class _SearchScreenState extends State<SearchScreen>
   void dispose() {
     _debounce?.cancel();
     _searchController.dispose();
-    _tabController.dispose();
     super.dispose();
   }
 
@@ -76,16 +73,16 @@ class _SearchScreenState extends State<SearchScreen>
       _searchController.clear();
       _query = '';
       _selectedDate = null;
-      _lostStatusFilter = null;
-      _foundStatusFilter = null;
+      _typeFilter = null;
+      _statusFilter = null;
     });
   }
 
   bool get _hasActiveFilters =>
       _query.isNotEmpty ||
       _selectedDate != null ||
-      _lostStatusFilter != null ||
-      _foundStatusFilter != null;
+      _typeFilter != null ||
+      _statusFilter != null;
 
   bool _sameDay(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;
@@ -107,8 +104,8 @@ class _SearchScreenState extends State<SearchScreen>
       builder: (context, child) {
         return Theme(
           data: ThemeData.light().copyWith(
-            colorScheme: ColorScheme.light(
-              primary: kBrandGreenDark,
+            colorScheme: const ColorScheme.light(
+              primary: kPrimaryOrange,
               onPrimary: Colors.white,
               surface: Colors.white,
               onSurface: Colors.black87,
@@ -123,225 +120,228 @@ class _SearchScreenState extends State<SearchScreen>
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF7FAF7),
-      appBar: AppBar(
-        title: const Text(
-          'Search Items',
-          style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0.2),
-        ),
-        centerTitle: true,
-        backgroundColor: kBrandGreen,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(48),
-          child: Container(
-            color: kBrandGreen,
-            child: TabBar(
-              controller: _tabController,
-              indicatorColor: Colors.white,
-              indicatorWeight: 3,
-              labelColor: Colors.white,
-              unselectedLabelColor: Colors.white70,
-              labelStyle: const TextStyle(fontWeight: FontWeight.w600),
-              tabs: const [
-                Tab(
-                  text: 'Lost Items',
-                  icon: Icon(Icons.search_rounded, size: 18),
-                ),
-                Tab(
-                  text: 'Found Items',
-                  icon: Icon(Icons.inventory_2_rounded, size: 18),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-      body: Column(
-        children: [
-          _buildSearchBar(),
-          _buildFilterRow(),
-          if (_recentSearches.isNotEmpty && _query.isEmpty)
-            _buildRecentSearches(),
-          Expanded(
-            child: TabBarView(
-              controller: _tabController,
-              children: [_buildLostTab(), _buildFoundTab()],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSearchBar() {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
-      color: Colors.white,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        decoration: BoxDecoration(
-          color: const Color(0xFFF1F8F1),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: Colors.green.shade100, width: 1.2),
-        ),
-        child: Row(
-          children: [
-            const Icon(Icons.search, color: kBrandGreenDark, size: 20),
-            const SizedBox(width: 8),
-            Expanded(
-              child: TextField(
-                controller: _searchController,
-                onSubmitted: _commitSearch,
-                decoration: const InputDecoration(
-                  hintText: 'Search by name, description, location…',
-                  hintStyle: TextStyle(color: Colors.grey, fontSize: 14),
-                  border: InputBorder.none,
-                  isDense: true,
-                  contentPadding: EdgeInsets.symmetric(vertical: 14),
-                ),
+  void _openFilterSheet() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            return Container(
+              padding: EdgeInsets.fromLTRB(
+                20,
+                20,
+                20,
+                20 + MediaQuery.of(context).viewInsets.bottom,
               ),
-            ),
-            if (_searchController.text.isNotEmpty)
-              GestureDetector(
-                onTap: () {
-                  _searchController.clear();
-                },
-                child: const Icon(Icons.close, size: 18, color: Colors.grey),
+              decoration: const BoxDecoration(
+                color: kCreamBg,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
               ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildFilterRow() {
-    final isLostTab = _tabController.index == 0;
-    return AnimatedBuilder(
-      animation: _tabController,
-      builder: (context, _) {
-        final statuses = isLostTab ? _lostStatuses : _foundStatuses;
-        final currentFilter = isLostTab
-            ? _lostStatusFilter
-            : _foundStatusFilter;
-        return Container(
-          color: Colors.white,
-          padding: const EdgeInsets.only(bottom: 12),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: [
-                _statusChip(
-                  label: 'All',
-                  selected: currentFilter == null,
-                  onTap: () => setState(() {
-                    if (isLostTab) {
-                      _lostStatusFilter = null;
-                    } else {
-                      _foundStatusFilter = null;
-                    }
-                  }),
-                ),
-                const SizedBox(width: 8),
-                ...statuses.map(
-                  (s) => Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: _statusChip(
-                      label: s,
-                      selected: currentFilter == s,
-                      onTap: () => setState(() {
-                        if (isLostTab) {
-                          _lostStatusFilter = _lostStatusFilter == s ? null : s;
-                        } else {
-                          _foundStatusFilter = _foundStatusFilter == s
-                              ? null
-                              : s;
-                        }
-                      }),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 4),
-                GestureDetector(
-                  onTap: _pickDate,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: _selectedDate != null
-                          ? kBrandGreenDark.withOpacity(0.12)
-                          : const Color(0xFFF1F8F1),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: _selectedDate != null
-                            ? kBrandGreenDark
-                            : Colors.green.shade100,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        margin: const EdgeInsets.only(bottom: 20),
+                        decoration: BoxDecoration(
+                          color: Colors.grey.shade400,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
                       ),
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
+                    const Text(
+                      "Filters",
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        fontFamily: 'serif',
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    Text("TYPE", style: _filterLabelStyle()),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
                       children: [
-                        Icon(
-                          Icons.calendar_today,
-                          size: 14,
-                          color: kBrandGreenDark,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          _selectedDate == null
-                              ? 'Date'
-                              : '${_selectedDate!.day}/${_selectedDate!.month}/${_selectedDate!.year}',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: kBrandGreenDark,
+                        _filterChip(
+                          label: 'All',
+                          selected: _typeFilter == null,
+                          onTap: () => setModalState(
+                            () => setState(() => _typeFilter = null),
                           ),
                         ),
-                        if (_selectedDate != null) ...[
-                          const SizedBox(width: 4),
-                          GestureDetector(
-                            onTap: () => setState(() => _selectedDate = null),
-                            child: const Icon(
-                              Icons.close,
-                              size: 14,
-                              color: kBrandGreenDark,
+                        _filterChip(
+                          label: 'Lost',
+                          selected: _typeFilter == 'lost',
+                          onTap: () => setModalState(
+                            () => setState(
+                              () => _typeFilter = _typeFilter == 'lost'
+                                  ? null
+                                  : 'lost',
                             ),
                           ),
-                        ],
+                        ),
+                        _filterChip(
+                          label: 'Found',
+                          selected: _typeFilter == 'found',
+                          onTap: () => setModalState(
+                            () => setState(
+                              () => _typeFilter = _typeFilter == 'found'
+                                  ? null
+                                  : 'found',
+                            ),
+                          ),
+                        ),
                       ],
                     ),
-                  ),
+                    const SizedBox(height: 20),
+                    Text("STATUS", style: _filterLabelStyle()),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        _filterChip(
+                          label: 'All',
+                          selected: _statusFilter == null,
+                          onTap: () => setModalState(
+                            () => setState(() => _statusFilter = null),
+                          ),
+                        ),
+                        ..._allStatuses.map(
+                          (s) => _filterChip(
+                            label: s,
+                            selected: _statusFilter == s,
+                            onTap: () => setModalState(
+                              () => setState(
+                                () => _statusFilter = _statusFilter == s
+                                    ? null
+                                    : s,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+                    Text("DATE", style: _filterLabelStyle()),
+                    const SizedBox(height: 10),
+                    GestureDetector(
+                      onTap: () async {
+                        await _pickDate();
+                        setModalState(() {});
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.calendar_today,
+                              size: 16,
+                              color: kPrimaryOrange,
+                            ),
+                            const SizedBox(width: 10),
+                            Text(
+                              _selectedDate == null
+                                  ? 'Any date'
+                                  : '${_selectedDate!.day}/${_selectedDate!.month}/${_selectedDate!.year}',
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const Spacer(),
+                            if (_selectedDate != null)
+                              GestureDetector(
+                                onTap: () => setModalState(
+                                  () => setState(() => _selectedDate = null),
+                                ),
+                                child: const Icon(
+                                  Icons.close,
+                                  size: 18,
+                                  color: Colors.grey,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () {
+                              setModalState(() => _clearAllFilters());
+                            },
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 16),
+                              side: const BorderSide(color: kPrimaryOrange),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(30),
+                              ),
+                            ),
+                            child: const Text(
+                              "Clear all",
+                              style: TextStyle(
+                                color: kPrimaryOrange,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: ElevatedButton(
+                            onPressed: () => Navigator.pop(context),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: kPrimaryOrange,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 16),
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(30),
+                              ),
+                            ),
+                            child: const Text(
+                              "Apply",
+                              style: TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
-                if (_hasActiveFilters) ...[
-                  const SizedBox(width: 8),
-                  TextButton(
-                    onPressed: _clearAllFilters,
-                    style: TextButton.styleFrom(
-                      foregroundColor: Colors.red.shade400,
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                    ),
-                    child: const Text(
-                      'Clear all',
-                      style: TextStyle(fontSize: 12),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
+              ),
+            );
+          },
         );
       },
     );
   }
 
-  Widget _statusChip({
+  TextStyle _filterLabelStyle() => TextStyle(
+    fontSize: 12,
+    fontWeight: FontWeight.bold,
+    letterSpacing: 0.8,
+    color: Colors.grey.shade600,
+  );
+
+  Widget _filterChip({
     required String label,
     required bool selected,
     required VoidCallback onTap,
@@ -349,141 +349,552 @@ class _SearchScreenState extends State<SearchScreen>
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         decoration: BoxDecoration(
-          color: selected ? kBrandGreenDark : const Color(0xFFF1F8F1),
+          color: selected ? kPrimaryOrange : Colors.white,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: selected ? kBrandGreenDark : Colors.green.shade100,
-          ),
         ),
         child: Text(
           label,
           style: TextStyle(
             fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: selected ? Colors.white : kBrandGreenDark,
+            fontWeight: FontWeight.bold,
+            color: selected ? Colors.white : Colors.grey.shade700,
           ),
         ),
       ),
     );
   }
 
-  Widget _buildRecentSearches() {
-    return Container(
-      color: Colors.white,
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: _recentSearches.map((s) {
-          return GestureDetector(
-            onTap: () => _commitSearch(s),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF1F8F1),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.green.shade100),
+  Color _avatarColor(String seed) {
+    final colors = [kPrimaryOrange, kTeal, kYellow, kPurple];
+    return colors[seed.hashCode.abs() % colors.length];
+  }
+
+  String _timeAgo(DateTime date) {
+    final diff = DateTime.now().difference(date);
+    if (diff.inDays > 0) return '${diff.inDays}d ago';
+    if (diff.inHours > 0) return '${diff.inHours}h ago';
+    if (diff.inMinutes > 0) return '${diff.inMinutes}m ago';
+    return 'Just now';
+  }
+
+  void _openReportSheet(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (context) {
+        return Container(
+          padding: const EdgeInsets.all(20),
+          decoration: const BoxDecoration(
+            color: kCreamBg,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade400,
+                  borderRadius: BorderRadius.circular(4),
+                ),
               ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.history, size: 14, color: Colors.green.shade600),
-                  const SizedBox(width: 6),
-                  Text(
-                    s,
+              const SizedBox(height: 20),
+              GestureDetector(
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const ReportLostItemScreen(),
+                    ),
+                  );
+                },
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: kPrimaryOrange,
+                    borderRadius: BorderRadius.circular(22),
+                  ),
+                  child: const Text(
+                    "I lost something",
                     style: TextStyle(
-                      fontSize: 12,
-                      color: Colors.green.shade800,
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 17,
                     ),
                   ),
-                  const SizedBox(width: 4),
+                ),
+              ),
+              const SizedBox(height: 14),
+              GestureDetector(
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const ReportFoundItemScreen(),
+                    ),
+                  );
+                },
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: kTeal,
+                    borderRadius: BorderRadius.circular(22),
+                  ),
+                  child: const Text(
+                    "I found something",
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 17,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: kCreamBg,
+      drawer: const AppNavigationDrawer(),
+      floatingActionButton: FloatingActionButton(
+        onPressed: () => _openReportSheet(context),
+        backgroundColor: kPrimaryOrange,
+        elevation: 0,
+        shape: const CircleBorder(),
+        child: const Icon(Icons.add, size: 30, color: Colors.white),
+      ),
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
+      bottomNavigationBar: BottomAppBar(
+        color: kCreamBg,
+        shape: const CircularNotchedRectangle(),
+        notchMargin: 8,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceAround,
+          children: [
+            _navItem(
+              icon: Icons.home_rounded,
+              label: 'HOME',
+              active: false,
+              onTap: () => Navigator.pop(context),
+            ),
+            _navItem(
+              icon: Icons.search_rounded,
+              label: 'SEARCH',
+              active: true,
+              onTap: () {},
+            ),
+            const SizedBox(width: 40),
+            _navItem(
+              icon: Icons.notifications_none_rounded,
+              label: 'ALERTS',
+              active: false,
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const NotificationScreen(),
+                ),
+              ),
+            ),
+            _navItem(
+              icon: Icons.person_outline_rounded,
+              label: 'ME',
+              active: false,
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const ProfileScreen()),
+              ),
+            ),
+          ],
+        ),
+      ),
+      body: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Builder(
+                    builder: (context) => GestureDetector(
+                      onTap: () => Scaffold.of(context).openDrawer(),
+                      child: Container(
+                        width: 44,
+                        height: 44,
+                        decoration: const BoxDecoration(
+                          color: Colors.white,
+                          shape: BoxShape.circle,
+                        ),
+                        alignment: Alignment.center,
+                        child: const Icon(
+                          Icons.menu_rounded,
+                          color: Colors.black87,
+                        ),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Column(
+                        children: [
+                          Text(
+                            "FIND YOUR STUFF",
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 1.2,
+                              color: Colors.grey.shade600,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          const Text(
+                            "Search",
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
+                              fontFamily: 'serif',
+                              color: Colors.black87,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                   GestureDetector(
-                    onTap: () => setState(() => _recentSearches.remove(s)),
-                    child: Icon(
-                      Icons.close,
-                      size: 12,
-                      color: Colors.grey.shade400,
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const NotificationScreen(),
+                      ),
+                    ),
+                    child: Container(
+                      width: 44,
+                      height: 44,
+                      decoration: const BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                      ),
+                      alignment: Alignment.center,
+                      child: const Icon(
+                        Icons.notifications_none_rounded,
+                        color: Colors.black87,
+                      ),
                     ),
                   ),
                 ],
               ),
             ),
-          );
-        }).toList(),
+            const SizedBox(height: 18),
+
+            // Search bar
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 18),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(30),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.search,
+                            color: Colors.grey,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: TextField(
+                              controller: _searchController,
+                              onSubmitted: _commitSearch,
+                              decoration: InputDecoration(
+                                hintText: "Try 'blue backpack' or 'AirPods'",
+                                hintStyle: TextStyle(
+                                  color: Colors.grey.shade400,
+                                  fontSize: 14,
+                                ),
+                                border: InputBorder.none,
+                                isDense: true,
+                                contentPadding: const EdgeInsets.symmetric(
+                                  vertical: 16,
+                                ),
+                              ),
+                            ),
+                          ),
+                          if (_searchController.text.isNotEmpty)
+                            GestureDetector(
+                              onTap: () => _searchController.clear(),
+                              child: const Icon(
+                                Icons.close,
+                                size: 18,
+                                color: Colors.grey,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  GestureDetector(
+                    onTap: _openFilterSheet,
+                    child: Container(
+                      width: 52,
+                      height: 52,
+                      decoration: BoxDecoration(
+                        color: _hasActiveFilters
+                            ? kPrimaryOrange
+                            : Colors.black87,
+                        shape: BoxShape.circle,
+                      ),
+                      alignment: Alignment.center,
+                      child: const Icon(
+                        Icons.tune_rounded,
+                        color: Colors.white,
+                        size: 20,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 18),
+
+            if (_recentSearches.isNotEmpty && _query.isEmpty) ...[
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.history,
+                        size: 14,
+                        color: Colors.grey.shade600,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        "RECENT SEARCHES",
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 1,
+                          color: Colors.grey.shade600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: _recentSearches.map((s) {
+                    return GestureDetector(
+                      onTap: () => _commitSearch(s),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              s,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: Colors.black87,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            GestureDetector(
+                              onTap: () =>
+                                  setState(() => _recentSearches.remove(s)),
+                              child: Icon(
+                                Icons.close,
+                                size: 12,
+                                color: Colors.grey.shade400,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+              const SizedBox(height: 18),
+            ],
+
+            Expanded(child: _buildFeed()),
+          ],
+        ),
       ),
     );
   }
 
-  // ============ LOST TAB ============
+  Widget _navItem({
+    required IconData icon,
+    required String label,
+    required bool active,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            icon,
+            color: active ? kPrimaryOrange : Colors.grey.shade500,
+            size: 24,
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.bold,
+              color: active ? kPrimaryOrange : Colors.grey.shade500,
+              letterSpacing: 0.5,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
-  Widget _buildLostTab() {
+  Widget _buildFeed() {
     return Consumer<FirestoreService>(
       builder: (context, service, _) {
         return StreamBuilder<List<LostItem>>(
           stream: service.getLostItems(),
-          builder: (context, snapshot) {
-            if (snapshot.hasError) {
-              return _buildError(snapshot.error.toString());
-            }
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(
-                child: CircularProgressIndicator(color: kBrandGreenDark),
-              );
-            }
-            final all = snapshot.data ?? [];
-            final filtered = all.where((item) {
-              final textOk = _matchesText(
-                item.title,
-                item.description,
-                item.location,
-              );
-              final statusOk =
-                  _lostStatusFilter == null || item.status == _lostStatusFilter;
-              final dateOk =
-                  _selectedDate == null || _sameDay(item.date, _selectedDate!);
-              return textOk && statusOk && dateOk;
-            }).toList();
+          builder: (context, lostSnapshot) {
+            return StreamBuilder<List<FoundItem>>(
+              stream: service.getFoundItems(),
+              builder: (context, foundSnapshot) {
+                if (lostSnapshot.hasError || foundSnapshot.hasError) {
+                  return _buildError(
+                    (lostSnapshot.error ?? foundSnapshot.error).toString(),
+                  );
+                }
+                if (lostSnapshot.connectionState == ConnectionState.waiting ||
+                    foundSnapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(
+                    child: CircularProgressIndicator(color: kPrimaryOrange),
+                  );
+                }
 
-            if (all.isEmpty) {
-              return _buildEmpty(
-                icon: Icons.inbox_outlined,
-                title: 'No lost items reported yet',
-                subtitle: 'Reported lost items will show up here',
-              );
-            }
-            if (filtered.isEmpty) {
-              return _buildEmpty(
-                icon: Icons.search_off_rounded,
-                title: 'No matches found',
-                subtitle: 'Try adjusting your search or filters',
-              );
-            }
+                final lostItems = lostSnapshot.data ?? [];
+                final foundItems = foundSnapshot.data ?? [];
 
-            return Column(
-              children: [
-                _buildResultsHeader(filtered.length),
-                Expanded(
-                  child: ListView.builder(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
+                final entries = <_FeedEntry>[
+                  if (_typeFilter != 'found')
+                    ...lostItems.map(
+                      (item) => _FeedEntry(
+                        type: 'lost',
+                        title: item.title,
+                        description: item.description,
+                        location: item.location,
+                        date: item.date,
+                        status: item.status,
+                        category: item.category,
+                        imageUrl: item.imageUrl,
+                        imageBase64: item.imageBase64,
+                      ),
                     ),
-                    physics: const BouncingScrollPhysics(),
-                    itemCount: filtered.length,
-                    itemBuilder: (context, index) => _buildItemCard(
-                      title: filtered[index].title,
-                      description: filtered[index].description,
-                      location: filtered[index].location,
-                      date: filtered[index].date,
-                      status: filtered[index].status,
-                      imageUrl: filtered[index].imageUrl,
-                      imageBase64: filtered[index].imageBase64,
+                  if (_typeFilter != 'lost')
+                    ...foundItems.map(
+                      (item) => _FeedEntry(
+                        type: 'found',
+                        title: item.title,
+                        description: item.description,
+                        location: item.location,
+                        date: item.date,
+                        status: item.status,
+                        category: item.category,
+                        imageUrl: item.imageUrl,
+                        imageBase64: item.imageBase64,
+                      ),
                     ),
+                ];
+
+                final filtered = entries.where((e) {
+                  final textOk = _matchesText(
+                    e.title,
+                    e.description,
+                    e.location,
+                  );
+                  final statusOk =
+                      _statusFilter == null || e.status == _statusFilter;
+                  final dateOk =
+                      _selectedDate == null || _sameDay(e.date, _selectedDate!);
+                  return textOk && statusOk && dateOk;
+                }).toList()..sort((a, b) => b.date.compareTo(a.date));
+
+                if (entries.isEmpty) {
+                  return _buildEmpty(
+                    icon: Icons.inbox_outlined,
+                    title: 'No posts yet',
+                    subtitle: 'Reported items will show up here',
+                  );
+                }
+                if (filtered.isEmpty) {
+                  return _buildEmpty(
+                    icon: Icons.search_off_rounded,
+                    title: 'No matches found',
+                    subtitle: 'Try adjusting your search or filters',
+                  );
+                }
+
+                return SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _hasActiveFilters
+                            ? '${filtered.length} results'
+                            : "Trending on campus",
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          fontFamily: 'serif',
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      ...filtered.map((e) => _feedCard(e)),
+                    ],
                   ),
-                ),
-              ],
+                );
+              },
             );
           },
         );
@@ -491,97 +902,131 @@ class _SearchScreenState extends State<SearchScreen>
     );
   }
 
-  // ============ FOUND TAB ============
+  Widget _feedCard(_FeedEntry e) {
+    final isLost = e.type == 'lost';
+    final typeColor = isLost ? kPrimaryOrange : kTeal;
 
-  Widget _buildFoundTab() {
-    return Consumer<FirestoreService>(
-      builder: (context, service, _) {
-        return StreamBuilder<List<FoundItem>>(
-          stream: service.getFoundItems(),
-          builder: (context, snapshot) {
-            if (snapshot.hasError) {
-              return _buildError(snapshot.error.toString());
-            }
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(
-                child: CircularProgressIndicator(color: kBrandGreenDark),
-              );
-            }
-            final all = snapshot.data ?? [];
-            final filtered = all.where((item) {
-              final textOk = _matchesText(
-                item.title,
-                item.description,
-                item.location,
-              );
-              final statusOk =
-                  _foundStatusFilter == null ||
-                  item.status == _foundStatusFilter;
-              final dateOk =
-                  _selectedDate == null || _sameDay(item.date, _selectedDate!);
-              return textOk && statusOk && dateOk;
-            }).toList();
-
-            if (all.isEmpty) {
-              return _buildEmpty(
-                icon: Icons.inbox_outlined,
-                title: 'No found items yet',
-                subtitle: 'Reported found items will show up here',
-              );
-            }
-            if (filtered.isEmpty) {
-              return _buildEmpty(
-                icon: Icons.search_off_rounded,
-                title: 'No matches found',
-                subtitle: 'Try adjusting your search or filters',
-              );
-            }
-
-            return Column(
-              children: [
-                _buildResultsHeader(filtered.length),
-                Expanded(
-                  child: ListView.builder(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
-                    ),
-                    physics: const BouncingScrollPhysics(),
-                    itemCount: filtered.length,
-                    itemBuilder: (context, index) => _buildItemCard(
-                      title: filtered[index].title,
-                      description: filtered[index].description,
-                      location: filtered[index].location,
-                      date: filtered[index].date,
-                      status: filtered[index].status,
-                      imageUrl: filtered[index].imageUrl,
-                      imageBase64: filtered[index].imageBase64,
-                    ),
-                  ),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
-  }
-
-  Widget _buildResultsHeader(int count) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            '$count item${count == 1 ? '' : 's'} found',
-            style: TextStyle(
-              color: Colors.green.shade800,
-              fontWeight: FontWeight.w600,
-              fontSize: 14,
+    return GestureDetector(
+      onTap: () => _showItemDetails(e),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.04),
+              blurRadius: 10,
+              offset: const Offset(0, 3),
             ),
-          ),
-        ],
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                color: _avatarColor(e.title),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                e.title.isNotEmpty ? e.title[0].toUpperCase() : '?',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      _tag(isLost ? "LOST" : "FOUND", typeColor),
+                      const SizedBox(width: 6),
+                      _tag(
+                        e.category.toUpperCase(),
+                        Colors.grey.shade600,
+                        bg: Colors.grey.shade200,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    e.title,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black87,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.location_on,
+                        size: 12,
+                        color: Colors.grey.shade500,
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          e.location,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.grey.shade600,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      Icon(
+                        Icons.access_time,
+                        size: 12,
+                        color: Colors.grey.shade400,
+                      ),
+                      const SizedBox(width: 3),
+                      Text(
+                        _timeAgo(e.date),
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: Colors.grey.shade500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _tag(String text, Color textColor, {Color? bg}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: bg ?? textColor.withOpacity(0.12),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 9,
+          fontWeight: FontWeight.bold,
+          color: textColor,
+          letterSpacing: 0.3,
+        ),
       ),
     );
   }
@@ -615,13 +1060,13 @@ class _SearchScreenState extends State<SearchScreen>
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(icon, size: 60, color: Colors.green.shade200),
+          Icon(icon, size: 60, color: Colors.grey.shade300),
           const SizedBox(height: 16),
           Text(
             title,
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 16,
-              color: Colors.green.shade700,
+              color: Colors.black87,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -631,144 +1076,6 @@ class _SearchScreenState extends State<SearchScreen>
             style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildItemCard({
-    required String title,
-    required String description,
-    required String location,
-    required DateTime date,
-    required String status,
-    required String imageUrl,
-    required String? imageBase64,
-  }) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Colors.green.shade100, width: 1.2),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.green.shade100.withOpacity(0.35),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: () => _showItemDetails(
-          title: title,
-          description: description,
-          location: location,
-          date: date,
-          status: status,
-          imageUrl: imageUrl,
-          imageBase64: imageBase64,
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: _buildThumbnail(imageUrl, imageBase64, 68, 68),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            title,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 15,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: _getStatusColor(status).withOpacity(0.15),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            status,
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                              color: _getStatusColor(status),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      description,
-                      style: TextStyle(
-                        color: Colors.grey.shade600,
-                        fontSize: 12.5,
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.location_on_outlined,
-                          size: 13,
-                          color: kBrandGreenDark,
-                        ),
-                        const SizedBox(width: 3),
-                        Expanded(
-                          child: Text(
-                            location,
-                            style: TextStyle(
-                              color: kBrandGreenDark,
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w500,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Icon(
-                          Icons.calendar_today,
-                          size: 11,
-                          color: Colors.grey.shade500,
-                        ),
-                        const SizedBox(width: 3),
-                        Text(
-                          '${date.day}/${date.month}/${date.year}',
-                          style: TextStyle(
-                            color: Colors.grey.shade500,
-                            fontSize: 11.5,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }
@@ -787,9 +1094,7 @@ class _SearchScreenState extends State<SearchScreen>
           height: h,
           fit: BoxFit.cover,
         );
-      } catch (_) {
-        // fall through to placeholder
-      }
+      } catch (_) {}
     }
     if (imageUrl.isNotEmpty) {
       return Image.network(
@@ -807,129 +1112,134 @@ class _SearchScreenState extends State<SearchScreen>
     return Container(
       width: w,
       height: h,
-      color: const Color(0xFFF1F8F1),
+      color: kCreamBg,
       child: Icon(
         Icons.image_not_supported_outlined,
-        color: Colors.green.shade300,
+        color: Colors.grey.shade400,
       ),
     );
   }
 
-  void _showItemDetails({
-    required String title,
-    required String description,
-    required String location,
-    required DateTime date,
-    required String status,
-    required String imageUrl,
-    required String? imageBase64,
-  }) {
+  void _showItemDetails(_FeedEntry e) {
+    final isLost = e.type == 'lost';
+    final typeColor = isLost ? kPrimaryOrange : kTeal;
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
+      backgroundColor: Colors.transparent,
       builder: (context) {
-        return SafeArea(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              20,
-              20,
-              20,
-              20 + MediaQuery.of(context).viewInsets.bottom,
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      margin: const EdgeInsets.only(bottom: 16),
-                      decoration: BoxDecoration(
-                        color: Colors.grey.shade300,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                    ),
-                  ),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(16),
-                    child: _buildThumbnail(
-                      imageUrl,
-                      imageBase64,
-                      double.infinity,
-                      180,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          title,
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
+        return Container(
+          decoration: const BoxDecoration(
+            color: kCreamBg,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: SafeArea(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                20,
+                20,
+                20,
+                20 + MediaQuery.of(context).viewInsets.bottom,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        margin: const EdgeInsets.only(bottom: 16),
                         decoration: BoxDecoration(
-                          color: _getStatusColor(status).withOpacity(0.15),
-                          borderRadius: BorderRadius.circular(12),
+                          color: Colors.grey.shade400,
+                          borderRadius: BorderRadius.circular(4),
                         ),
-                        child: Text(
-                          status,
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 12,
-                            color: _getStatusColor(status),
+                      ),
+                    ),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: _buildThumbnail(
+                        e.imageUrl,
+                        e.imageBase64,
+                        double.infinity,
+                        180,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        _tag(isLost ? "LOST" : "FOUND", typeColor),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            e.title,
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                              fontFamily: 'serif',
+                            ),
                           ),
                         ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: typeColor.withOpacity(0.15),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            e.status,
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12,
+                              color: typeColor,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      e.description,
+                      style: TextStyle(
+                        color: Colors.grey.shade700,
+                        fontSize: 14,
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    description,
-                    style: TextStyle(color: Colors.grey.shade700, fontSize: 14),
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.location_on_outlined,
-                        size: 16,
-                        color: kBrandGreenDark,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(location, style: const TextStyle(fontSize: 13)),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.calendar_today,
-                        size: 15,
-                        color: kBrandGreenDark,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        '${date.day}/${date.month}/${date.year}',
-                        style: const TextStyle(fontSize: 13),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-                ],
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.location_on_outlined,
+                          size: 16,
+                          color: kPrimaryOrange,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(e.location, style: const TextStyle(fontSize: 13)),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.calendar_today,
+                          size: 15,
+                          color: kPrimaryOrange,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          '${e.date.day}/${e.date.month}/${e.date.year}',
+                          style: const TextStyle(fontSize: 13),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+                  ],
+                ),
               ),
             ),
           ),
@@ -937,19 +1247,28 @@ class _SearchScreenState extends State<SearchScreen>
       },
     );
   }
+}
 
-  Color _getStatusColor(String status) {
-    switch (status) {
-      case 'Lost':
-        return Colors.orange;
-      case 'Found':
-        return kBrandGreenDark;
-      case 'Claimed':
-        return Colors.blue;
-      case 'Returned':
-        return Colors.purple;
-      default:
-        return Colors.grey;
-    }
-  }
+class _FeedEntry {
+  final String type; // 'lost' or 'found'
+  final String title;
+  final String description;
+  final String location;
+  final DateTime date;
+  final String status;
+  final String category;
+  final String imageUrl;
+  final String? imageBase64;
+
+  _FeedEntry({
+    required this.type,
+    required this.title,
+    required this.description,
+    required this.location,
+    required this.date,
+    required this.status,
+    required this.category,
+    required this.imageUrl,
+    required this.imageBase64,
+  });
 }
