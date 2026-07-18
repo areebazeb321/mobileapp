@@ -1,10 +1,50 @@
 import 'package:flutter/material.dart';
 
-class ProfileScreen extends StatelessWidget {
+import '../models/user_model.dart';
+import '../services/firestore_service.dart';
+
+class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
   @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+
+  final FirestoreService firestoreService = FirestoreService();
+
+  UserModel? currentUser;
+
+  bool isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    loadProfile();
+  }
+
+  Future<void> loadProfile() async {
+    currentUser = await firestoreService.getCurrentUserProfile();
+
+    if (mounted) {
+      setState(() {
+        isLoading = false;
+      });
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+
+    if (isLoading) {
+      return const Scaffold(
+        body: Center(
+          child: CircularProgressIndicator(),
+        ),
+      );
+    }
+
     return Scaffold(
       appBar: AppBar(
         title: const Text(
@@ -104,34 +144,34 @@ class ProfileScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 15),
                     // User Name
-                    const Text(
-                      "Ahmed Raza",
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
-                    ),
+                   Text(
+  currentUser?.fullName ?? "Unknown User",
+  style: const TextStyle(
+    fontSize: 24,
+    fontWeight: FontWeight.bold,
+    color: Colors.white,
+  ),
+),
                     const SizedBox(height: 5),
                     // Registration Number
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.2),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: const Text(
-                        "REG-2024-001",
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.white,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
+                       Container(
+  padding: const EdgeInsets.symmetric(
+    horizontal: 12,
+    vertical: 4,
+  ),
+  decoration: BoxDecoration(
+    color: Colors.white.withOpacity(0.2),
+    borderRadius: BorderRadius.circular(20),
+  ),
+  child: Text(
+    currentUser?.email ?? "",
+    style: const TextStyle(
+      fontSize: 12,
+      color: Colors.white,
+      fontWeight: FontWeight.w500,
+    ),
+  ),
+),
                     const SizedBox(height: 20),
                     // Stats Row
                     Padding(
@@ -174,11 +214,34 @@ class ProfileScreen extends StatelessWidget {
                       ),
                       const Divider(thickness: 1),
                       const SizedBox(height: 10),
-                      _buildInfoRow(Icons.person_outline, "Full Name", "Ahmed Raza"),
-                      _buildInfoRow(Icons.email, "Email", "ahmed@example.com"),
-                      _buildInfoRow(Icons.phone, "Phone", "+92 300 1234567"),
-                      _buildInfoRow(Icons.location_on_outlined, "Location", "Islamabad, Pakistan"),
-                      _buildInfoRow(Icons.calendar_today, "Member Since", "January 2024"),
+                      _buildInfoRow(
+  Icons.person_outline,
+  "Full Name",
+  currentUser?.fullName ?? "Unknown",
+),_buildInfoRow(
+  Icons.email,
+  "Email",
+  currentUser?.email ?? "",
+),
+                      _buildInfoRow(
+  Icons.phone,
+  "Phone",
+  currentUser!.phone.isEmpty
+      ? "Not Added"
+      : currentUser!.phone,
+),
+                     _buildInfoRow(
+  Icons.location_on_outlined,
+  "Location",
+  currentUser!.address.isEmpty
+      ? "Not Added"
+      : currentUser!.address,
+),
+                     _buildInfoRow(
+  Icons.calendar_today,
+  "Member Since",
+  "July 2026",
+),
                     ],
                   ),
                 ),

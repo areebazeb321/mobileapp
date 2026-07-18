@@ -1,6 +1,8 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'login_screen.dart';
+import '../models/user_model.dart';
+import '../services/firestore_service.dart';
 
 class SignUpScreen extends StatefulWidget {
   const SignUpScreen({super.key});
@@ -10,21 +12,35 @@ class SignUpScreen extends StatefulWidget {
 }
 
 class _SignUpScreenState extends State<SignUpScreen> {
-  final emailController = TextEditingController();
-  final passwordController = TextEditingController();
-  final confirmPasswordController = TextEditingController();
+  final fullNameController = TextEditingController();
+
+final phoneController = TextEditingController();
+
+final addressController = TextEditingController();
+
+final emailController = TextEditingController();
+
+final passwordController = TextEditingController();
+
+final confirmPasswordController = TextEditingController();
+
+
+final FirestoreService firestoreService = FirestoreService();
 
   bool isLoading = false;
 
   Future<void> signUp() async {
-    if (emailController.text.trim().isEmpty ||
-        passwordController.text.trim().isEmpty ||
-        confirmPasswordController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Please fill all fields")),
-      );
-      return;
-    }
+  if (fullNameController.text.trim().isEmpty ||
+    emailController.text.trim().isEmpty ||
+    passwordController.text.trim().isEmpty ||
+    confirmPasswordController.text.trim().isEmpty) {
+  ScaffoldMessenger.of(context).showSnackBar(
+    const SnackBar(
+      content: Text("Please fill all required fields"),
+    ),
+  );
+  return;
+}
 
     if (passwordController.text != confirmPasswordController.text) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -38,11 +54,22 @@ class _SignUpScreenState extends State<SignUpScreen> {
         isLoading = true;
       });
 
-      await FirebaseAuth.instance.createUserWithEmailAndPassword(
-        email: emailController.text.trim(),
-        password: passwordController.text.trim(),
-      );
+     UserCredential userCredential =
+    await FirebaseAuth.instance.createUserWithEmailAndPassword(
+  email: emailController.text.trim(),
+  password: passwordController.text.trim(),
+);
+String uid = userCredential.user!.uid;
 
+UserModel user = UserModel(
+  uid: uid,
+  fullName: fullNameController.text.trim(),
+  phone: phoneController.text.trim(),
+  address: addressController.text.trim(),
+  email: emailController.text.trim(),
+  profileImage: "",
+);
+await firestoreService.createUserProfile(user);
      if (!mounted) return;
 
 ScaffoldMessenger.of(context).showSnackBar(
@@ -51,6 +78,8 @@ ScaffoldMessenger.of(context).showSnackBar(
     backgroundColor: Colors.green,
   ),
 );
+
+await FirebaseAuth.instance.signOut();
 
 Navigator.pushReplacement(
   context,
@@ -89,9 +118,13 @@ Navigator.pushReplacement(
 
   @override
   void dispose() {
-    emailController.dispose();
-    passwordController.dispose();
-    confirmPasswordController.dispose();
+    fullNameController.dispose();
+phoneController.dispose();
+addressController.dispose();
+
+emailController.dispose();
+passwordController.dispose();
+confirmPasswordController.dispose();
     super.dispose();
   }
 
@@ -166,6 +199,18 @@ Navigator.pushReplacement(
                         ),
                         const SizedBox(height: 25),
 
+                       TextField(
+  controller: fullNameController,
+  decoration: InputDecoration(
+    labelText: "Full Name *",
+    prefixIcon: const Icon(Icons.person_outline),
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(15),
+    ),
+  ),
+),
+
+const SizedBox(height: 20),
                         TextField(
                           controller: emailController,
                           keyboardType: TextInputType.emailAddress,
@@ -178,6 +223,33 @@ Navigator.pushReplacement(
                             ),
                           ),
                         ),
+const SizedBox(height: 20),
+                 TextField(
+  controller: phoneController,
+  keyboardType: TextInputType.phone,
+  maxLength: 11,
+  decoration: InputDecoration(
+    labelText: "Phone Number (Optional)",
+    prefixIcon: const Icon(Icons.phone_outlined),
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(15),
+    ),
+  ),
+),
+
+const SizedBox(height: 20),
+TextField(
+  controller: addressController,
+  maxLines: 2,
+  decoration: InputDecoration(
+    labelText: "Address (Optional)",
+    prefixIcon: const Icon(Icons.location_on_outlined),
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(15),
+    ),
+  ),
+),
+
 
                         const SizedBox(height: 20),
 
