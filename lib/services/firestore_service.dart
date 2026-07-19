@@ -270,10 +270,12 @@ class FirestoreService {
   }
 
   /// Get user's notifications
+  /// Get user's notifications
   Stream<QuerySnapshot> getNotifications(String userId) {
+    // Remove orderBy to avoid index requirement
     return _notifications
         .where('userId', isEqualTo: userId)
-        .orderBy('createdAt', descending: true)
+        // Remove .orderBy('createdAt', descending: true)
         .snapshots();
   }
 

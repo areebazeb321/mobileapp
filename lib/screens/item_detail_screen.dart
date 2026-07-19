@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../services/firestore_service.dart';
 import '../models/lost_item.dart';
 import '../models/found_item.dart';
+import '../constant.dart';
 
 class ItemDetailScreen extends StatefulWidget {
   final String itemId;
@@ -117,7 +118,6 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
         return;
       }
 
-      // ✅ Get title first (no await inside string)
       final itemTitle = await _getItemTitle();
 
       final confirm = await showDialog<bool>(
@@ -143,7 +143,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
-                  'Item: $itemTitle', // ✅ Use variable
+                  'Item: $itemTitle',
                   style: const TextStyle(fontWeight: FontWeight.w500),
                 ),
               ),
@@ -161,7 +161,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.green,
+                backgroundColor: kPrimaryOrange,
                 foregroundColor: Colors.white,
               ),
               onPressed: () => Navigator.pop(context, true),
@@ -184,7 +184,6 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
           ? (item as LostItem).userId
           : (item as FoundItem).userId;
 
-      // ✅ Use itemTitle variable (no await in string)
       await _firestoreService.sendNotification(
         userId: ownerId,
         title: '📌 New Claim on Your Item',
@@ -256,9 +255,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20), // ✅ Fixed
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Text(
           'Delete Item',
           style: TextStyle(fontWeight: FontWeight.bold),
@@ -325,205 +322,270 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
+    final isLostType = widget.itemType == 'lost';
+    final typeColor = isLostType ? kPrimaryOrange : kTeal;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          widget.itemType == 'lost'
-              ? 'Lost Item Details'
-              : 'Found Item Details',
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
-        backgroundColor: Colors.green,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.delete_outline),
-            onPressed: _deleteItem,
-            tooltip: 'Delete item',
-          ),
-        ],
-      ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator(color: Colors.green))
-          : FutureBuilder(
-              future: _itemFuture,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(
-                    child: CircularProgressIndicator(color: Colors.green),
-                  );
-                }
+      backgroundColor: kCreamBg,
+      body: SafeArea(
+        child: _isLoading
+            ? const Center(
+                child: CircularProgressIndicator(color: kPrimaryOrange),
+              )
+            : FutureBuilder(
+                future: _itemFuture,
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const Center(
+                      child: CircularProgressIndicator(color: kPrimaryOrange),
+                    );
+                  }
 
-                if (snapshot.hasError) {
-                  return Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.error_outline,
-                          size: 64,
-                          color: Colors.red[300],
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          'Error loading item',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.red[300],
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          '${snapshot.error}',
-                          style: TextStyle(color: Colors.grey[600]),
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 16),
-                        ElevatedButton(
-                          onPressed: _loadItem,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.green,
-                          ),
-                          child: const Text('Retry'),
-                        ),
-                      ],
-                    ),
-                  );
-                }
-
-                final item = snapshot.data;
-
-                final String title = widget.itemType == 'lost'
-                    ? (item as LostItem).title
-                    : (item as FoundItem).title;
-                final String description = widget.itemType == 'lost'
-                    ? (item as LostItem).description
-                    : (item as FoundItem).description;
-                final String category = widget.itemType == 'lost'
-                    ? (item as LostItem).category
-                    : (item as FoundItem).category;
-                final String location = widget.itemType == 'lost'
-                    ? (item as LostItem).location
-                    : (item as FoundItem).location;
-                final DateTime date = widget.itemType == 'lost'
-                    ? (item as LostItem).date
-                    : (item as FoundItem).date;
-                final String status = widget.itemType == 'lost'
-                    ? (item as LostItem).status
-                    : (item as FoundItem).status;
-                final String imageUrl = widget.itemType == 'lost'
-                    ? (item as LostItem).imageUrl
-                    : (item as FoundItem).imageUrl;
-                final String? imageBase64 = widget.itemType == 'lost'
-                    ? (item as LostItem).imageBase64
-                    : (item as FoundItem).imageBase64;
-                final String userId = widget.itemType == 'lost'
-                    ? (item as LostItem).userId
-                    : (item as FoundItem).userId;
-                final String userEmail = widget.itemType == 'lost'
-                    ? (item as LostItem).userEmail
-                    : (item as FoundItem).userEmail;
-                final DateTime createdAt = widget.itemType == 'lost'
-                    ? (item as LostItem).createdAt
-                    : (item as FoundItem).createdAt;
-
-                final bool isOwner = user?.uid == userId;
-
-                return SingleChildScrollView(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Full size image
-                      _buildImage(imageUrl, imageBase64),
-                      const SizedBox(height: 16),
-
-                      // Status Badge
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: _getStatusColor(status).withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: _getStatusColor(status),
-                            width: 2,
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
+                  if (snapshot.hasError) {
+                    return Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Icon(
-                              _getStatusIcon(status),
-                              color: _getStatusColor(status),
-                              size: 20,
+                              Icons.error_outline,
+                              size: 64,
+                              color: Colors.red[300],
                             ),
-                            const SizedBox(width: 8),
+                            const SizedBox(height: 16),
                             Text(
-                              status,
+                              'Error loading item',
                               style: TextStyle(
-                                fontSize: 16,
+                                fontSize: 18,
                                 fontWeight: FontWeight.bold,
-                                color: _getStatusColor(status),
+                                color: Colors.red[300],
                               ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              '${snapshot.error}',
+                              style: TextStyle(color: Colors.grey[600]),
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 16),
+                            ElevatedButton(
+                              onPressed: _loadItem,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: kPrimaryOrange,
+                                foregroundColor: Colors.white,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                              ),
+                              child: const Text('Retry'),
                             ),
                           ],
                         ),
                       ),
-                      const SizedBox(height: 16),
+                    );
+                  }
 
-                      // Title
-                      Text(
-                        title,
-                        style: const TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
+                  final item = snapshot.data;
 
-                      // Category
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 4,
+                  final String title = isLostType
+                      ? (item as LostItem).title
+                      : (item as FoundItem).title;
+                  final String description = isLostType
+                      ? (item as LostItem).description
+                      : (item as FoundItem).description;
+                  final String category = isLostType
+                      ? (item as LostItem).category
+                      : (item as FoundItem).category;
+                  final String location = isLostType
+                      ? (item as LostItem).location
+                      : (item as FoundItem).location;
+                  final DateTime date = isLostType
+                      ? (item as LostItem).date
+                      : (item as FoundItem).date;
+                  final String status = isLostType
+                      ? (item as LostItem).status
+                      : (item as FoundItem).status;
+                  final String imageUrl = isLostType
+                      ? (item as LostItem).imageUrl
+                      : (item as FoundItem).imageUrl;
+                  final String? imageBase64 = isLostType
+                      ? (item as LostItem).imageBase64
+                      : (item as FoundItem).imageBase64;
+                  final String userId = isLostType
+                      ? (item as LostItem).userId
+                      : (item as FoundItem).userId;
+                  final String userEmail = isLostType
+                      ? (item as LostItem).userEmail
+                      : (item as FoundItem).userEmail;
+                  final DateTime createdAt = isLostType
+                      ? (item as LostItem).createdAt
+                      : (item as FoundItem).createdAt;
+
+                  final bool isOwner = user?.uid == userId;
+
+                  return SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(20, 10, 20, 30),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Header
+                        Row(
+                          children: [
+                            GestureDetector(
+                              onTap: () => Navigator.pop(context),
+                              child: Container(
+                                width: 44,
+                                height: 44,
+                                decoration: const BoxDecoration(
+                                  color: Colors.white,
+                                  shape: BoxShape.circle,
+                                ),
+                                alignment: Alignment.center,
+                                child: const Icon(
+                                  Icons.arrow_back_rounded,
+                                  color: Colors.black87,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Text(
+                                isLostType
+                                    ? "Lost item details"
+                                    : "Found item details",
+                                style: const TextStyle(
+                                  fontSize: 19,
+                                  fontWeight: FontWeight.bold,
+                                  fontFamily: 'serif',
+                                  color: Colors.black87,
+                                ),
+                              ),
+                            ),
+                            if (isOwner)
+                              GestureDetector(
+                                onTap: _deleteItem,
+                                child: Container(
+                                  width: 44,
+                                  height: 44,
+                                  decoration: const BoxDecoration(
+                                    color: Colors.white,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: const Icon(
+                                    Icons.delete_outline,
+                                    color: Colors.redAccent,
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
-                        decoration: BoxDecoration(
-                          color: Colors.grey[200],
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Text(
-                          '📂 $category',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: Colors.grey[700],
+
+                        const SizedBox(height: 20),
+
+                        // Image container — fixed height, clipped, centered/cover fit so the picture is always visible
+                        Container(
+                          height: 260,
+                          width: double.infinity,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(24),
+                            color: Colors.white,
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withOpacity(0.05),
+                                blurRadius: 14,
+                                offset: const Offset(0, 5),
+                              ),
+                            ],
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              _buildImage(imageUrl, imageBase64),
+                              Positioned(
+                                top: 14,
+                                left: 14,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 6,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withOpacity(0.92),
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        _getStatusIcon(status),
+                                        size: 15,
+                                        color: _getStatusColor(status),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        status,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold,
+                                          color: _getStatusColor(status),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 16),
 
-                      // Description Card
-                      Card(
-                        elevation: 2,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16), // ✅ Fixed
+                        const SizedBox(height: 20),
+
+                        Row(
+                          children: [
+                            _tag(isLostType ? "LOST" : "FOUND", typeColor),
+                            const SizedBox(width: 8),
+                            _tag(
+                              category.toUpperCase(),
+                              Colors.grey.shade600,
+                              bg: Colors.grey.shade200,
+                            ),
+                          ],
                         ),
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
+                        const SizedBox(height: 10),
+
+                        Text(
+                          title,
+                          style: const TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
+                            fontFamily: 'serif',
+                            color: Colors.black87,
+                          ),
+                        ),
+
+                        const SizedBox(height: 18),
+
+                        // Description card
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(18),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text(
-                                'Description',
+                              Text(
+                                "DESCRIPTION",
                                 style: TextStyle(
-                                  fontSize: 16,
+                                  fontSize: 12,
                                   fontWeight: FontWeight.bold,
-                                  color: Colors.green,
+                                  letterSpacing: 0.8,
+                                  color: Colors.grey.shade600,
                                 ),
                               ),
                               const SizedBox(height: 8),
@@ -531,208 +593,237 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
                                 description,
                                 style: TextStyle(
                                   fontSize: 15,
-                                  color: Colors.grey[800],
+                                  color: Colors.grey.shade800,
                                   height: 1.5,
                                 ),
                               ),
                             ],
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 16),
 
-                      // Details Grid
-                      GridView.count(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        crossAxisCount: 2,
-                        crossAxisSpacing: 12,
-                        mainAxisSpacing: 12,
-                        children: [
-                          _buildDetailCard(
-                            icon: Icons.location_on,
-                            title: 'Location',
-                            value: location,
+                        const SizedBox(height: 16),
+
+                        // Details grid
+                        GridView.count(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          crossAxisCount: 2,
+                          crossAxisSpacing: 12,
+                          mainAxisSpacing: 12,
+                          childAspectRatio: 2.2,
+                          children: [
+                            _buildDetailCard(
+                              icon: Icons.location_on,
+                              title: 'Location',
+                              value: location,
+                            ),
+                            _buildDetailCard(
+                              icon: Icons.calendar_today,
+                              title: 'Date',
+                              value: DateFormat('MMM d, yyyy').format(date),
+                            ),
+                            _buildDetailCard(
+                              icon: Icons.access_time,
+                              title: 'Reported',
+                              value: _timeAgo(createdAt),
+                            ),
+                            _buildDetailCard(
+                              icon: Icons.person,
+                              title: 'Reported By',
+                              value: userEmail.isNotEmpty
+                                  ? userEmail.split('@').first
+                                  : 'Unknown',
+                            ),
+                          ],
+                        ),
+
+                        const SizedBox(height: 24),
+
+                        // Owner: status update
+                        if (isOwner) ...[
+                          Text(
+                            "UPDATE STATUS",
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 0.8,
+                              color: Colors.grey.shade600,
+                            ),
                           ),
-                          _buildDetailCard(
-                            icon: Icons.calendar_today,
-                            title: 'Date',
-                            value: DateFormat('MMM d, yyyy').format(date),
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: _getStatusOptions(widget.itemType, status)
+                                .map((statusOption) {
+                                  final active = statusOption == status;
+                                  return GestureDetector(
+                                    onTap: active
+                                        ? null
+                                        : () => _updateStatus(statusOption),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 16,
+                                        vertical: 10,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: active
+                                            ? _getStatusColor(statusOption)
+                                            : Colors.white,
+                                        borderRadius: BorderRadius.circular(20),
+                                      ),
+                                      child: Text(
+                                        statusOption,
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.bold,
+                                          color: active
+                                              ? Colors.white
+                                              : Colors.grey.shade700,
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                })
+                                .toList(),
                           ),
-                          _buildDetailCard(
-                            icon: Icons.access_time,
-                            title: 'Reported',
-                            value: _timeAgo(createdAt),
+                          const SizedBox(height: 18),
+                        ],
+
+                        // Claim button
+                        if (!isOwner &&
+                            status != 'Claimed' &&
+                            status != 'Returned') ...[
+                          SizedBox(
+                            width: double.infinity,
+                            height: 56,
+                            child: ElevatedButton.icon(
+                              onPressed: _isClaiming ? null : _claimItem,
+                              icon: _isClaiming
+                                  ? const SizedBox(
+                                      width: 20,
+                                      height: 20,
+                                      child: CircularProgressIndicator(
+                                        color: Colors.white,
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Icon(Icons.handshake),
+                              label: Text(
+                                _isClaiming
+                                    ? 'Processing...'
+                                    : 'Claim this item',
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: kPrimaryOrange,
+                                foregroundColor: Colors.white,
+                                elevation: 0,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(30),
+                                ),
+                              ),
+                            ),
                           ),
-                          _buildDetailCard(
-                            icon: Icons.person,
-                            title: 'Reported By',
-                            value: userEmail.isNotEmpty
-                                ? userEmail.split('@').first
-                                : 'Unknown',
+                          const SizedBox(height: 14),
+                        ],
+
+                        // Contact button
+                        if (!isOwner && status != 'Returned') ...[
+                          SizedBox(
+                            width: double.infinity,
+                            height: 56,
+                            child: OutlinedButton.icon(
+                              onPressed: () {
+                                _showSnackBar(
+                                  'Contact: ${userEmail.isNotEmpty ? userEmail : 'Email not available'}',
+                                  kTeal,
+                                );
+                              },
+                              icon: const Icon(Icons.email_outlined),
+                              label: const Text(
+                                'Contact reporter',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: kTeal,
+                                side: const BorderSide(color: kTeal),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(30),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                        ],
+
+                        // Delete button
+                        if (isOwner) ...[
+                          SizedBox(
+                            width: double.infinity,
+                            height: 56,
+                            child: OutlinedButton.icon(
+                              onPressed: _deleteItem,
+                              icon: const Icon(Icons.delete_outline),
+                              label: const Text(
+                                'Delete item',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: Colors.red.shade400,
+                                side: BorderSide(color: Colors.red.shade300),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(30),
+                                ),
+                              ),
+                            ),
                           ),
                         ],
-                      ),
-                      const SizedBox(height: 24),
-
-                      // Owner Actions
-                      if (isOwner) ...[
-                        const Text(
-                          'Update Status',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: _getStatusOptions(widget.itemType, status)
-                              .map((statusOption) {
-                                return ElevatedButton(
-                                  onPressed: statusOption == status
-                                      ? null
-                                      : () => _updateStatus(statusOption),
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: statusOption == status
-                                        ? Colors.green
-                                        : Colors.grey[300],
-                                    foregroundColor: statusOption == status
-                                        ? Colors.white
-                                        : Colors.black87,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(
-                                        20,
-                                      ), // ✅ Fixed
-                                    ),
-                                  ),
-                                  child: Text(statusOption),
-                                );
-                              })
-                              .toList(),
-                        ),
-                        const SizedBox(height: 16),
                       ],
+                    ),
+                  );
+                },
+              ),
+      ),
+    );
+  }
 
-                      // Claim Button
-                      if (!isOwner &&
-                          status != 'Claimed' &&
-                          status != 'Returned') ...[
-                        SizedBox(
-                          width: double.infinity,
-                          height: 50,
-                          child: ElevatedButton.icon(
-                            onPressed: _isClaiming ? null : _claimItem,
-                            icon: _isClaiming
-                                ? const SizedBox(
-                                    width: 20,
-                                    height: 20,
-                                    child: CircularProgressIndicator(
-                                      color: Colors.white,
-                                      strokeWidth: 2,
-                                    ),
-                                  )
-                                : const Icon(Icons.handshake),
-                            label: Text(
-                              _isClaiming ? 'Processing...' : 'Claim This Item',
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.blue,
-                              foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(
-                                  12,
-                                ), // ✅ Fixed
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                      ],
-
-                      // Contact button
-                      if (!isOwner && status != 'Returned') ...[
-                        SizedBox(
-                          width: double.infinity,
-                          height: 50,
-                          child: OutlinedButton.icon(
-                            onPressed: () {
-                              _showSnackBar(
-                                'Contact: ${userEmail.isNotEmpty ? userEmail : 'Email not available'}',
-                                Colors.green,
-                              );
-                            },
-                            icon: const Icon(Icons.email),
-                            label: const Text(
-                              'Contact Reporter',
-                              style: TextStyle(fontSize: 16),
-                            ),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: Colors.green,
-                              side: const BorderSide(color: Colors.green),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(
-                                  12,
-                                ), // ✅ Fixed
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-
-                      const SizedBox(height: 16),
-
-                      // Delete button
-                      if (isOwner) ...[
-                        SizedBox(
-                          width: double.infinity,
-                          height: 50,
-                          child: OutlinedButton.icon(
-                            onPressed: _deleteItem,
-                            icon: const Icon(Icons.delete_outline),
-                            label: const Text(
-                              'Delete Item',
-                              style: TextStyle(fontSize: 16),
-                            ),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: Colors.red,
-                              side: const BorderSide(color: Colors.red),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(
-                                  12,
-                                ), // ✅ Fixed
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                );
-              },
-            ),
+  Widget _tag(String text, Color color, {Color? bg}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: bg ?? color.withOpacity(0.15),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.bold,
+          color: bg != null ? color : color,
+          letterSpacing: 0.4,
+        ),
+      ),
     );
   }
 
   Widget _buildImage(String imageUrl, String? imageBase64) {
     if (imageBase64 != null && imageBase64.isNotEmpty) {
       try {
-        return ClipRRect(
-          borderRadius: BorderRadius.circular(16),
-          child: Image.memory(
-            base64Decode(imageBase64),
-            height: 250,
-            width: double.infinity,
-            fit: BoxFit.cover,
-            errorBuilder: (context, error, stackTrace) {
-              return _buildPlaceholderImage();
-            },
-          ),
+        return Image.memory(
+          base64Decode(imageBase64),
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stackTrace) =>
+              _buildPlaceholderImage(),
         );
       } catch (e) {
         return _buildPlaceholderImage();
@@ -743,45 +834,30 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
       if (imageUrl.startsWith('data:image')) {
         try {
           final base64String = imageUrl.split(',').last;
-          return ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: Image.memory(
-              base64Decode(base64String),
-              height: 250,
-              width: double.infinity,
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) {
-                return _buildPlaceholderImage();
-              },
-            ),
+          return Image.memory(
+            base64Decode(base64String),
+            fit: BoxFit.cover,
+            errorBuilder: (context, error, stackTrace) =>
+                _buildPlaceholderImage(),
           );
         } catch (e) {
           return _buildPlaceholderImage();
         }
       }
 
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(16),
-        child: Image.network(
-          imageUrl,
-          height: 250,
-          width: double.infinity,
-          fit: BoxFit.cover,
-          errorBuilder: (context, error, stackTrace) {
-            return _buildPlaceholderImage();
-          },
-          loadingBuilder: (context, child, loadingProgress) {
-            if (loadingProgress == null) return child;
-            return Container(
-              height: 250,
-              width: double.infinity,
-              color: Colors.grey[200],
-              child: const Center(
-                child: CircularProgressIndicator(color: Colors.green),
-              ),
-            );
-          },
-        ),
+      return Image.network(
+        imageUrl,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) => _buildPlaceholderImage(),
+        loadingBuilder: (context, child, loadingProgress) {
+          if (loadingProgress == null) return child;
+          return Container(
+            color: Colors.grey[100],
+            child: const Center(
+              child: CircularProgressIndicator(color: kPrimaryOrange),
+            ),
+          );
+        },
       );
     }
 
@@ -790,19 +866,14 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
 
   Widget _buildPlaceholderImage() {
     return Container(
-      height: 250,
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: Colors.grey[200],
-        borderRadius: BorderRadius.circular(16),
-      ),
+      color: Colors.grey[100],
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.image_not_supported, size: 64, color: Colors.grey[400]),
+          Icon(Icons.image_not_supported, size: 56, color: Colors.grey[400]),
           const SizedBox(height: 8),
           Text(
-            'No Image Available',
+            'No image available',
             style: TextStyle(color: Colors.grey[500], fontSize: 14),
           ),
         ],
@@ -815,37 +886,34 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
     required String title,
     required String value,
   }) {
-    return Card(
-      elevation: 0,
-      color: Colors.grey[50],
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: Colors.grey[200]!),
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(icon, size: 16, color: Colors.green),
-                const SizedBox(width: 4),
-                Text(
-                  title,
-                  style: TextStyle(fontSize: 11, color: Colors.grey[600]),
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Text(
-              value,
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
-        ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 15, color: kPrimaryOrange),
+              const SizedBox(width: 5),
+              Text(
+                title,
+                style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
       ),
     );
   }
@@ -854,24 +922,24 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
     if (type == 'lost') {
       const allStatuses = ['Lost', 'Found', 'Claimed', 'Returned'];
       final index = allStatuses.indexOf(currentStatus);
-      return allStatuses.sublist(index);
+      return allStatuses.sublist(index < 0 ? 0 : index);
     } else {
       const allStatuses = ['Found', 'Claimed', 'Returned'];
       final index = allStatuses.indexOf(currentStatus);
-      return allStatuses.sublist(index);
+      return allStatuses.sublist(index < 0 ? 0 : index);
     }
   }
 
   Color _getStatusColor(String status) {
     switch (status) {
       case 'Lost':
-        return Colors.orange;
+        return kPrimaryOrange;
       case 'Found':
-        return Colors.green;
+        return kTeal;
       case 'Claimed':
         return Colors.blue;
       case 'Returned':
-        return Colors.purple;
+        return kPurple;
       default:
         return Colors.grey;
     }
