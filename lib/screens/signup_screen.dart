@@ -13,19 +13,13 @@ class SignUpScreen extends StatefulWidget {
 
 class _SignUpScreenState extends State<SignUpScreen> {
   final fullNameController = TextEditingController();
+  final phoneController = TextEditingController();
+  final addressController = TextEditingController();
+  final emailController = TextEditingController();
+  final passwordController = TextEditingController();
+  final confirmPasswordController = TextEditingController();
 
-final phoneController = TextEditingController();
-
-final addressController = TextEditingController();
-
-final emailController = TextEditingController();
-
-final passwordController = TextEditingController();
-
-final confirmPasswordController = TextEditingController();
-
-
-final FirestoreService firestoreService = FirestoreService();
+  final FirestoreService firestoreService = FirestoreService();
 
   bool isLoading = false;
   bool obscurePassword = true;
@@ -37,22 +31,29 @@ final FirestoreService firestoreService = FirestoreService();
   static const Color creamBg = Color(0xFFFBEFE2);
 
   Future<void> signUp() async {
-  if (fullNameController.text.trim().isEmpty ||
-    emailController.text.trim().isEmpty ||
-    passwordController.text.trim().isEmpty ||
-    confirmPasswordController.text.trim().isEmpty) {
-  ScaffoldMessenger.of(context).showSnackBar(
-    const SnackBar(
-      content: Text("Please fill all required fields"),
-    ),
-  );
-  return;
-}
+    if (fullNameController.text.trim().isEmpty ||
+        emailController.text.trim().isEmpty ||
+        passwordController.text.trim().isEmpty ||
+        confirmPasswordController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Please fill all required fields")),
+      );
+      return;
+    }
 
     if (passwordController.text != confirmPasswordController.text) {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text("Passwords do not match")));
+      return;
+    }
+
+    if (passwordController.text.length < 6) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Password should be at least 6 characters"),
+        ),
+      );
       return;
     }
 
@@ -70,23 +71,23 @@ final FirestoreService firestoreService = FirestoreService();
         isLoading = true;
       });
 
-     UserCredential userCredential =
-    await FirebaseAuth.instance.createUserWithEmailAndPassword(
-  email: emailController.text.trim(),
-  password: passwordController.text.trim(),
-);
-String uid = userCredential.user!.uid;
+      UserCredential userCredential = await FirebaseAuth.instance
+          .createUserWithEmailAndPassword(
+            email: emailController.text.trim(),
+            password: passwordController.text.trim(),
+          );
+      String uid = userCredential.user!.uid;
 
-UserModel user = UserModel(
-  uid: uid,
-  fullName: fullNameController.text.trim(),
-  phone: phoneController.text.trim(),
-  address: addressController.text.trim(),
-  email: emailController.text.trim(),
-  profileImage: "",
-);
-await firestoreService.createUserProfile(user);
-     if (!mounted) return;
+      UserModel user = UserModel(
+        uid: uid,
+        fullName: fullNameController.text.trim(),
+        phone: phoneController.text.trim(),
+        address: addressController.text.trim(),
+        email: emailController.text.trim(),
+        profileImage: "",
+      );
+      await firestoreService.createUserProfile(user);
+      if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -95,14 +96,12 @@ await firestoreService.createUserProfile(user);
         ),
       );
 
-await FirebaseAuth.instance.signOut();
+      await FirebaseAuth.instance.signOut();
 
-Navigator.pushReplacement(
-  context,
-  MaterialPageRoute(
-    builder: (_) => const LoginScreen(),
-  ),
-);
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const LoginScreen()),
+      );
     } on FirebaseAuthException catch (e) {
       String message = "Signup Failed";
 
@@ -135,12 +134,11 @@ Navigator.pushReplacement(
   @override
   void dispose() {
     fullNameController.dispose();
-phoneController.dispose();
-addressController.dispose();
-
-emailController.dispose();
-passwordController.dispose();
-confirmPasswordController.dispose();
+    phoneController.dispose();
+    addressController.dispose();
+    emailController.dispose();
+    passwordController.dispose();
+    confirmPasswordController.dispose();
     super.dispose();
   }
 
@@ -224,83 +222,17 @@ confirmPasswordController.dispose();
                             letterSpacing: 1.2,
                           ),
                         ),
-                        const SizedBox(height: 25),
-
-                       TextField(
-  controller: fullNameController,
-  decoration: InputDecoration(
-    labelText: "Full Name *",
-    prefixIcon: const Icon(Icons.person_outline),
-    border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(15),
-    ),
-  ),
-),
-
-const SizedBox(height: 20),
-                        TextField(
-                          controller: emailController,
-                          keyboardType: TextInputType.emailAddress,
-                          decoration: InputDecoration(
-                            labelText: "Email",
-                            prefixIcon:
-                                const Icon(Icons.email_outlined),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(15),
-                            ),
-                          ),
-                        ),
-const SizedBox(height: 20),
-                 TextField(
-  controller: phoneController,
-  keyboardType: TextInputType.phone,
-  maxLength: 11,
-  decoration: InputDecoration(
-    labelText: "Phone Number (Optional)",
-    prefixIcon: const Icon(Icons.phone_outlined),
-    border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(15),
-    ),
-  ),
-),
-
-const SizedBox(height: 20),
-TextField(
-  controller: addressController,
-  maxLines: 2,
-  decoration: InputDecoration(
-    labelText: "Address (Optional)",
-    prefixIcon: const Icon(Icons.location_on_outlined),
-    border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(15),
-    ),
-  ),
-),
-
-
-                        const SizedBox(height: 20),
-
-                        TextField(
-                          controller: passwordController,
-                          obscureText: true,
-                          decoration: InputDecoration(
-                            labelText: "Password",
-                            prefixIcon:
-                                const Icon(Icons.lock_outline),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(15),
-                            ),
-                            Text(
-                              "CAMPUS NETWORK",
-                              style: TextStyle(
-                                color: Colors.white70,
-                                fontSize: 11,
-                                letterSpacing: 1,
-                              ),
-                            ),
-                          ],
-                        ),
                       ],
+                    ),
+                    const SizedBox(height: 30),
+                    const Text(
+                      "Create your\naccount",
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 32,
+                        fontWeight: FontWeight.bold,
+                        fontFamily: 'serif',
+                      ),
                     ),
                   ],
                 ),
@@ -312,27 +244,27 @@ TextField(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _fieldLabel("FULL NAME"),
+                    _fieldLabel("FULL NAME *"),
                     TextField(
-                      controller: nameController,
+                      controller: fullNameController,
                       keyboardType: TextInputType.name,
-                      decoration: _pillDecoration("Alex Rivera"),
+                      decoration: _pillDecoration("Enter your full name"),
                     ),
                     const SizedBox(height: 22),
 
-                    _fieldLabel("CAMPUS EMAIL"),
+                    _fieldLabel("CAMPUS EMAIL *"),
                     TextField(
                       controller: emailController,
                       keyboardType: TextInputType.emailAddress,
-                      decoration: _pillDecoration("alex@campus.edu"),
+                      decoration: _pillDecoration("your@email.com"),
                     ),
                     const SizedBox(height: 22),
 
-                    _fieldLabel("PASSWORD"),
+                    _fieldLabel("PASSWORD *"),
                     TextField(
                       controller: passwordController,
                       obscureText: obscurePassword,
-                      decoration: _pillDecoration("At least 8 characters")
+                      decoration: _pillDecoration("At least 6 characters")
                           .copyWith(
                             suffixIcon: IconButton(
                               icon: Icon(
@@ -352,7 +284,7 @@ TextField(
                     ),
                     const SizedBox(height: 22),
 
-                    _fieldLabel("CONFIRM PASSWORD"),
+                    _fieldLabel("CONFIRM PASSWORD *"),
                     TextField(
                       controller: confirmPasswordController,
                       obscureText: obscureConfirmPassword,
@@ -374,6 +306,27 @@ TextField(
                               },
                             ),
                           ),
+                    ),
+                    const SizedBox(height: 22),
+
+                    _fieldLabel("PHONE NUMBER (OPTIONAL)"),
+                    TextField(
+                      controller: phoneController,
+                      keyboardType: TextInputType.phone,
+                      decoration: _pillDecoration("Your phone number"),
+                    ),
+                    const SizedBox(height: 22),
+
+                    _fieldLabel("ADDRESS (OPTIONAL)"),
+                    TextField(
+                      controller: addressController,
+                      maxLines: 2,
+                      decoration: _pillDecoration("Your address").copyWith(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 22,
+                          vertical: 16,
+                        ),
+                      ),
                     ),
                     const SizedBox(height: 18),
 

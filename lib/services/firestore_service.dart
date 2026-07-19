@@ -6,7 +6,6 @@ import '../models/user_model.dart';
 
 class FirestoreService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-  // _auth is kept for future use (like getting current user)
   final FirebaseAuth _auth = FirebaseAuth.instance;
 
   // ============ COLLECTION REFERENCES ============
@@ -34,7 +33,6 @@ class FirestoreService {
       snapshot,
     ) {
       return snapshot.docs.map((doc) {
-        // Convert QueryDocumentSnapshot to DocumentSnapshot
         return LostItem.fromFirestore(
           doc as DocumentSnapshot<Map<String, dynamic>>,
         );
@@ -201,6 +199,15 @@ class FirestoreService {
     }
   }
 
+  /// Delete found item
+  Future<void> deleteFoundItem(String itemId) async {
+    try {
+      await _foundItems.doc(itemId).delete();
+    } catch (e) {
+      throw Exception('Failed to delete found item: $e');
+    }
+  }
+
   // ============ SEARCH FUNCTIONALITY ============
 
   /// Search lost items by title
@@ -284,52 +291,7 @@ class FirestoreService {
         .map((snapshot) => snapshot.docs.length);
   }
 
-  // ============ USER OPERATIONS ============
-
-/// Get user data
-Future<DocumentSnapshot> getUserData(String userId) {
-  return _users.doc(userId).get();
-}
-
-/// Update user data
-Future<void> updateUserData(
-  String userId,
-  Map<String, dynamic> data,
-) async {
-  await _users.doc(userId).update(data);
-}
-
-/// Create user profile
-Future<void> createUserProfile(UserModel user) async {
-  await _users.doc(user.uid).set(user.toMap());
-}
-
-/// Get current user profile
-Future<UserModel?> getCurrentUserProfile() async {
-  final user = _auth.currentUser;
-
-  if (user == null) return null;
-
-  final doc = await _users.doc(user.uid).get();
-
-  if (!doc.exists) return null;
-
-  return UserModel.fromMap(
-    doc.data() as Map<String, dynamic>,
-  );
-}
-
-/// Current logged-in user's UID
-String? get currentUserId => _auth.currentUser?.uid;
-  /// Delete found item
-  Future<void> deleteFoundItem(String itemId) async {
-    try {
-      await _foundItems.doc(itemId).delete();
-    } catch (e) {
-      throw Exception('Failed to delete found item: $e');
-    }
-  }
-
+  /// Send notification (alias for addNotification)
   Future<void> sendNotification({
     required String userId,
     required String title,
@@ -338,25 +300,44 @@ String? get currentUserId => _auth.currentUser?.uid;
     String? type,
   }) async {
     try {
-      await _notifications.add({
-        'userId': userId,
-        'title': title,
-        'message': message,
-        'itemId': itemId,
-        'type': type ?? 'general',
-        'isRead': false,
-        'createdAt': FieldValue.serverTimestamp(),
-      });
+      await addNotification(
+        userId: userId,
+        title: title,
+        message: message,
+        itemId: itemId,
+        type: type,
+      );
     } catch (e) {
       print('❌ Failed to send notification: $e');
     }
   }
 
-  /// Create user profile
-  Future<void> createUserProfile(
-    String userId,
-    Map<String, dynamic> data,
-  ) async {
-    await _users.doc(userId).set(data);
+  // ============ USER OPERATIONS ============
+
+  /// Get user data
+  Future<DocumentSnapshot> getUserData(String userId) {
+    return _users.doc(userId).get();
   }
+
+  /// Update user data
+  Future<void> updateUserData(String userId, Map<String, dynamic> data) async {
+    await _users.doc(userId).update(data);
+  }
+
+  /// Create user profile (SINGLE VERSION - KEEP THIS ONE)
+  Future<void> createUserProfile(UserModel user) async {
+    await _users.doc(user.uid).set(user.toMap());
+  }
+
+  /// Get current user profile
+  Future<UserModel?> getCurrentUserProfile() async {
+    final user = _auth.currentUser;
+    if (user == null) return null;
+    final doc = await _users.doc(user.uid).get();
+    if (!doc.exists) return null;
+    return UserModel.fromMap(doc.data() as Map<String, dynamic>);
+  }
+
+  /// Current logged-in user's UID
+  String? get currentUserId => _auth.currentUser?.uid;
 }

@@ -5,11 +5,15 @@ import 'package:provider/provider.dart';
 import '../services/firestore_service.dart';
 import '../models/lost_item.dart';
 import '../models/found_item.dart';
+import '../constant.dart'; // ← Add this import
 import 'dashboard.dart';
 import 'notificationScreen.dart';
 import 'profile_screen.dart';
 import 'Lost_item_screen.dart';
 import 'found_item.dart';
+
+// REMOVE ALL COLOR DEFINITIONS FROM THIS FILE
+// They should only exist in constant.dart
 
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key});
@@ -465,11 +469,146 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
+  // ============ CUSTOM DRAWER WIDGET ============
+  Widget _buildDrawer(BuildContext context) {
+    return Drawer(
+      child: ListView(
+        padding: EdgeInsets.zero,
+        children: [
+          DrawerHeader(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [kDarkOrange, kPrimaryOrange],
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: const [
+                Text(
+                  'Findora',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 28,
+                    fontWeight: FontWeight.bold,
+                    fontFamily: 'serif',
+                  ),
+                ),
+                SizedBox(height: 4),
+                Text(
+                  'Lost & Found Campus',
+                  style: TextStyle(color: Colors.white70, fontSize: 14),
+                ),
+              ],
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.home_rounded, color: kPrimaryOrange),
+            title: const Text('Dashboard'),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const DashboardScreen(),
+                ),
+              );
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.search_rounded, color: kPrimaryOrange),
+            title: const Text('Search'),
+            onTap: () {
+              Navigator.pop(context);
+            },
+          ),
+          ListTile(
+            leading: const Icon(
+              Icons.notifications_none_rounded,
+              color: kPrimaryOrange,
+            ),
+            title: const Text('Notifications'),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const NotificationScreen(),
+                ),
+              );
+            },
+          ),
+          ListTile(
+            leading: const Icon(
+              Icons.person_outline_rounded,
+              color: kPrimaryOrange,
+            ),
+            title: const Text('Profile'),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const ProfileScreen()),
+              );
+            },
+          ),
+          const Divider(),
+          ListTile(
+            leading: const Icon(
+              Icons.report_problem_rounded,
+              color: Colors.red,
+            ),
+            title: const Text('Report Lost Item'),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const ReportLostItemScreen(),
+                ),
+              );
+            },
+          ),
+          ListTile(
+            leading: const Icon(
+              Icons.check_circle_outline_rounded,
+              color: Colors.green,
+            ),
+            title: const Text('Report Found Item'),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const ReportFoundItemScreen(),
+                ),
+              );
+            },
+          ),
+          const Divider(),
+          ListTile(
+            leading: const Icon(Icons.logout_rounded, color: Colors.red),
+            title: const Text('Logout', style: TextStyle(color: Colors.red)),
+            onTap: () {
+              Navigator.pop(context);
+              // Handle logout
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Logout - Coming Soon!')),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: kCreamBg,
-      drawer: const AppNavigationDrawer(),
+      drawer: _buildDrawer(context), // Use custom drawer
       floatingActionButton: FloatingActionButton(
         onPressed: () => _openReportSheet(context),
         backgroundColor: kPrimaryOrange,
@@ -489,7 +628,14 @@ class _SearchScreenState extends State<SearchScreen> {
               icon: Icons.home_rounded,
               label: 'HOME',
               active: false,
-              onTap: () => Navigator.pop(context),
+              onTap: () {
+                Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const DashboardScreen(),
+                  ),
+                );
+              },
             ),
             _navItem(
               icon: Icons.search_rounded,

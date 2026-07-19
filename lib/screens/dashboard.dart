@@ -13,14 +13,7 @@ import 'notificationScreen.dart';
 import '../services/firestore_service.dart';
 import '../models/lost_item.dart';
 import '../models/found_item.dart';
-
-// Design tokens
-const Color kPrimaryOrange = Color(0xFFD9622B);
-const Color kDarkOrange = Color(0xFFB84A1E);
-const Color kTeal = Color(0xFF0F6E64);
-const Color kPurple = Color(0xFF6B2C6B);
-const Color kYellow = Color(0xFFD9A22B);
-const Color kCreamBg = Color(0xFFFBEFE2);
+import '../constant.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -1221,46 +1214,41 @@ class LogoutDialog extends StatelessWidget {
     );
   }
 
- Future<void> _performLogout(BuildContext context) async {
-  // Show loading dialog
-  showDialog(
-    context: context,
-    barrierDismissible: false,
-    builder: (context) => const Center(
-      child: CircularProgressIndicator(
-        color: Colors.green,
-      ),
-    ),
-  );
-
-  try {
-    // Firebase Logout
-    await FirebaseAuth.instance.signOut();
-
-    if (!context.mounted) return;
-
-    // Close loading dialog
-    Navigator.of(context).pop();
-
-    // Navigate to Login and remove all previous screens
-    Navigator.pushAndRemoveUntil(
-      context,
-      MaterialPageRoute(
-        builder: (_) => const LoginScreen(),
-      ),
-      (route) => false,
+  Future<void> _performLogout(BuildContext context) async {
+    // Show loading dialog
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) =>
+          const Center(child: CircularProgressIndicator(color: Colors.green)),
     );
-  } catch (e) {
-    if (!context.mounted) return;
 
-    Navigator.of(context).pop();
+    try {
+      // Firebase Logout
+      await FirebaseAuth.instance.signOut();
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text("Logout failed: $e"),
-        backgroundColor: Colors.red,
-      ),
-    );
+      if (!context.mounted) return;
+
+      // Close loading dialog
+      Navigator.of(context).pop();
+
+      // Navigate to Login and remove all previous screens
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (_) => const LoginScreen()),
+        (route) => false,
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+
+      Navigator.of(context).pop();
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text("Logout failed: $e"),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
   }
-}
 }
