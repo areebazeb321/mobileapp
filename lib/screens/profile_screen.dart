@@ -10,6 +10,9 @@ import 'notificationScreen.dart';
 import 'Lost_item_screen.dart';
 import 'found_item.dart';
 
+import '../models/user_model.dart';
+import '../services/firestore_service.dart';
+
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
@@ -18,142 +21,42 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  late Future<User?> _userFuture;
-  late Future<Map<String, dynamic>> _userDataFuture;
-  late Future<Map<String, dynamic>> _userStatsFuture;
+
+  final FirestoreService firestoreService = FirestoreService();
+
+  UserModel? currentUser;
+
+  bool isLoading = true;
 
   @override
   void initState() {
     super.initState();
-    _loadData();
+    loadProfile();
   }
 
-  void _loadData() {
-    final auth = FirebaseAuth.instance;
-    final user = auth.currentUser;
-    _userFuture = Future.value(user);
+  Future<void> loadProfile() async {
+    currentUser = await firestoreService.getCurrentUserProfile();
 
-    if (user != null) {
-      _userDataFuture = _getUserData(user.uid);
-      _userStatsFuture = _getUserStats(user.uid);
+    if (mounted) {
+      setState(() {
+        isLoading = false;
+      });
     }
   }
 
-  Future<void> _refreshData() async {
-    setState(() {
-      final user = FirebaseAuth.instance.currentUser;
-      if (user != null) {
-        _userDataFuture = _getUserData(user.uid);
-        _userStatsFuture = _getUserStats(user.uid);
-      }
-    });
-    await Future.wait([_userDataFuture, _userStatsFuture]);
-  }
+  @override
+  Widget build(BuildContext context) {
 
-  Future<Map<String, dynamic>> _getUserData(String userId) async {
-    try {
-      final firestoreService = FirestoreService();
-      final doc = await firestoreService.getUserData(userId);
-      if (doc.exists) {
-        return doc.data() as Map<String, dynamic>;
-      }
-      return {
-        'displayName': FirebaseAuth.instance.currentUser?.displayName ?? 'User',
-        'email': FirebaseAuth.instance.currentUser?.email ?? '',
-        'phone': '',
-        'location': '',
-        'memberSince': DateTime.now().toString(),
-        'registrationNumber': '',
-      };
-    } catch (e) {
-      return {
-        'displayName': FirebaseAuth.instance.currentUser?.displayName ?? 'User',
-        'email': FirebaseAuth.instance.currentUser?.email ?? '',
-        'phone': '',
-        'location': '',
-        'memberSince': DateTime.now().toString(),
-        'registrationNumber': '',
-      };
+    if (isLoading) {
+      return const Scaffold(
+        body: Center(
+          child: CircularProgressIndicator(),
+        ),
+      );
     }
-  }
 
-  Future<Map<String, dynamic>> _getUserStats(String userId) async {
-    try {
-      final firestoreService = FirestoreService();
-
-      final lostItems = await firestoreService.getLostItemsByUser(userId).first;
-      final foundItems = await firestoreService
-          .getFoundItemsByUser(userId)
-          .first;
-
-      List<Map<String, dynamic>> allPosts = [];
-
-      for (var item in lostItems) {
-        allPosts.add({
-          'type': 'lost',
-          'id': item.id,
-          'title': item.title,
-          'description': item.description,
-          'location': item.location,
-          'status': item.status,
-          'date': item.createdAt,
-          'imageUrl': item.imageUrl,
-          'imageBase64': item.imageBase64,
-          'category': item.category,
-        });
-      }
-
-      for (var item in foundItems) {
-        allPosts.add({
-          'type': 'found',
-          'id': item.id,
-          'title': item.title,
-          'description': item.description,
-          'location': item.location,
-          'status': item.status,
-          'date': item.createdAt,
-          'imageUrl': item.imageUrl,
-          'imageBase64': item.imageBase64,
-          'category': item.category,
-        });
-      }
-
-      allPosts.sort((a, b) => b['date'].compareTo(a['date']));
-
-      final resolvedCount = allPosts.where((post) {
-        final status = (post['status'] ?? '').toString().toLowerCase();
-        return status.contains('reunit') ||
-            status.contains('resolv') ||
-            status.contains('return') ||
-            status.contains('claim');
-      }).length;
-
-      return {
-        'foundCount': foundItems.length,
-        'lostCount': lostItems.length,
-        'totalPosts': lostItems.length + foundItems.length,
-        'resolvedCount': resolvedCount,
-        'allPosts': allPosts,
-      };
-    } catch (e) {
-      return {
-        'foundCount': 0,
-        'lostCount': 0,
-        'totalPosts': 0,
-        'resolvedCount': 0,
-        'allPosts': [],
-      };
-    }
-  }
-
-  Future<void> _deletePost(
-    BuildContext context,
-    Map<String, dynamic> post,
-  ) async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+    return Scaffold(
+      appBar: AppBar(
         title: const Text(
           'Delete Post',
           style: TextStyle(fontWeight: FontWeight.bold),
@@ -678,6 +581,56 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             ],
                           ),
                         ),
+                      ],
+                    ),
+                    const SizedBox(height: 15),
+                    // User Name
+                   Text(
+  currentUser?.fullName ?? "Unknown User",
+  style: const TextStyle(
+    fontSize: 24,
+    fontWeight: FontWeight.bold,
+    color: Colors.white,
+  ),
+),
+                    const SizedBox(height: 5),
+                    // Registration Number
+                       Container(
+  padding: const EdgeInsets.symmetric(
+    horizontal: 12,
+    vertical: 4,
+  ),
+  decoration: BoxDecoration(
+    color: Colors.white.withOpacity(0.2),
+    borderRadius: BorderRadius.circular(20),
+  ),
+  child: Text(
+    currentUser?.email ?? "",
+    style: const TextStyle(
+      fontSize: 12,
+      color: Colors.white,
+      fontWeight: FontWeight.w500,
+    ),
+  ),
+),
+                    const SizedBox(height: 20),
+                    // Stats Row
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceAround,
+                        children: [
+                          _buildStatItem("128", "Items Found"),
+                          _buildStatItem("45", "Items Lost"),
+                          _buildStatItem("89", "Total Posts"),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 25),
+                  ],
+                ),
+              ),
+            ),
 
                         const SizedBox(height: 24),
 
@@ -699,6 +652,42 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           subtitle: "${stats['resolvedCount'] ?? 0} total",
                           onTap: () {},
                         ),
+                      ),
+                      const Divider(thickness: 1),
+                      const SizedBox(height: 10),
+                      _buildInfoRow(
+  Icons.person_outline,
+  "Full Name",
+  currentUser?.fullName ?? "Unknown",
+),_buildInfoRow(
+  Icons.email,
+  "Email",
+  currentUser?.email ?? "",
+),
+                      _buildInfoRow(
+  Icons.phone,
+  "Phone",
+  currentUser!.phone.isEmpty
+      ? "Not Added"
+      : currentUser!.phone,
+),
+                     _buildInfoRow(
+  Icons.location_on_outlined,
+  "Location",
+  currentUser!.address.isEmpty
+      ? "Not Added"
+      : currentUser!.address,
+),
+                     _buildInfoRow(
+  Icons.calendar_today,
+  "Member Since",
+  "July 2026",
+),
+                    ],
+                  ),
+                ),
+              ),
+            ),
 
                         const SizedBox(height: 12),
                         if (allPosts.isNotEmpty)

@@ -1,6 +1,8 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'login_screen.dart';
+import '../models/user_model.dart';
+import '../services/firestore_service.dart';
 
 class SignUpScreen extends StatefulWidget {
   const SignUpScreen({super.key});
@@ -10,10 +12,20 @@ class SignUpScreen extends StatefulWidget {
 }
 
 class _SignUpScreenState extends State<SignUpScreen> {
-  final nameController = TextEditingController();
-  final emailController = TextEditingController();
-  final passwordController = TextEditingController();
-  final confirmPasswordController = TextEditingController();
+  final fullNameController = TextEditingController();
+
+final phoneController = TextEditingController();
+
+final addressController = TextEditingController();
+
+final emailController = TextEditingController();
+
+final passwordController = TextEditingController();
+
+final confirmPasswordController = TextEditingController();
+
+
+final FirestoreService firestoreService = FirestoreService();
 
   bool isLoading = false;
   bool obscurePassword = true;
@@ -25,15 +37,17 @@ class _SignUpScreenState extends State<SignUpScreen> {
   static const Color creamBg = Color(0xFFFBEFE2);
 
   Future<void> signUp() async {
-    if (nameController.text.trim().isEmpty ||
-        emailController.text.trim().isEmpty ||
-        passwordController.text.trim().isEmpty ||
-        confirmPasswordController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text("Please fill all fields")));
-      return;
-    }
+  if (fullNameController.text.trim().isEmpty ||
+    emailController.text.trim().isEmpty ||
+    passwordController.text.trim().isEmpty ||
+    confirmPasswordController.text.trim().isEmpty) {
+  ScaffoldMessenger.of(context).showSnackBar(
+    const SnackBar(
+      content: Text("Please fill all required fields"),
+    ),
+  );
+  return;
+}
 
     if (passwordController.text != confirmPasswordController.text) {
       ScaffoldMessenger.of(
@@ -56,15 +70,23 @@ class _SignUpScreenState extends State<SignUpScreen> {
         isLoading = true;
       });
 
-      final credential = await FirebaseAuth.instance
-          .createUserWithEmailAndPassword(
-            email: emailController.text.trim(),
-            password: passwordController.text.trim(),
-          );
+     UserCredential userCredential =
+    await FirebaseAuth.instance.createUserWithEmailAndPassword(
+  email: emailController.text.trim(),
+  password: passwordController.text.trim(),
+);
+String uid = userCredential.user!.uid;
 
-      await credential.user?.updateDisplayName(nameController.text.trim());
-
-      if (!mounted) return;
+UserModel user = UserModel(
+  uid: uid,
+  fullName: fullNameController.text.trim(),
+  phone: phoneController.text.trim(),
+  address: addressController.text.trim(),
+  email: emailController.text.trim(),
+  profileImage: "",
+);
+await firestoreService.createUserProfile(user);
+     if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -73,10 +95,14 @@ class _SignUpScreenState extends State<SignUpScreen> {
         ),
       );
 
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => const LoginScreen()),
-      );
+await FirebaseAuth.instance.signOut();
+
+Navigator.pushReplacement(
+  context,
+  MaterialPageRoute(
+    builder: (_) => const LoginScreen(),
+  ),
+);
     } on FirebaseAuthException catch (e) {
       String message = "Signup Failed";
 
@@ -108,10 +134,13 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
   @override
   void dispose() {
-    nameController.dispose();
-    emailController.dispose();
-    passwordController.dispose();
-    confirmPasswordController.dispose();
+    fullNameController.dispose();
+phoneController.dispose();
+addressController.dispose();
+
+emailController.dispose();
+passwordController.dispose();
+confirmPasswordController.dispose();
     super.dispose();
   }
 
@@ -195,61 +224,71 @@ class _SignUpScreenState extends State<SignUpScreen> {
                             letterSpacing: 1.2,
                           ),
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 18),
-                    const Text(
-                      "Create your Findora account.",
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 34,
-                        fontWeight: FontWeight.bold,
-                        fontFamily: 'serif',
-                        height: 1.15,
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    Text(
-                      "Help your campus reunite with lost stuff every day.",
-                      style: TextStyle(
-                        color: Colors.white.withOpacity(0.9),
-                        fontSize: 15,
-                        height: 1.4,
-                      ),
-                    ),
-                    const SizedBox(height: 32),
-                    Row(
-                      children: [
-                        Container(
-                          width: 48,
-                          height: 48,
-                          decoration: const BoxDecoration(
-                            color: Colors.white,
-                            shape: BoxShape.circle,
-                          ),
-                          alignment: Alignment.center,
-                          child: Text(
-                            "F",
-                            style: TextStyle(
-                              color: primaryOrange,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 22,
-                              fontFamily: 'serif',
+                        const SizedBox(height: 25),
+
+                       TextField(
+  controller: fullNameController,
+  decoration: InputDecoration(
+    labelText: "Full Name *",
+    prefixIcon: const Icon(Icons.person_outline),
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(15),
+    ),
+  ),
+),
+
+const SizedBox(height: 20),
+                        TextField(
+                          controller: emailController,
+                          keyboardType: TextInputType.emailAddress,
+                          decoration: InputDecoration(
+                            labelText: "Email",
+                            prefixIcon:
+                                const Icon(Icons.email_outlined),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(15),
                             ),
                           ),
                         ),
-                        const SizedBox(width: 14),
-                        const Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              "Findora",
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 17,
-                                fontFamily: 'serif',
-                              ),
+const SizedBox(height: 20),
+                 TextField(
+  controller: phoneController,
+  keyboardType: TextInputType.phone,
+  maxLength: 11,
+  decoration: InputDecoration(
+    labelText: "Phone Number (Optional)",
+    prefixIcon: const Icon(Icons.phone_outlined),
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(15),
+    ),
+  ),
+),
+
+const SizedBox(height: 20),
+TextField(
+  controller: addressController,
+  maxLines: 2,
+  decoration: InputDecoration(
+    labelText: "Address (Optional)",
+    prefixIcon: const Icon(Icons.location_on_outlined),
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(15),
+    ),
+  ),
+),
+
+
+                        const SizedBox(height: 20),
+
+                        TextField(
+                          controller: passwordController,
+                          obscureText: true,
+                          decoration: InputDecoration(
+                            labelText: "Password",
+                            prefixIcon:
+                                const Icon(Icons.lock_outline),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(15),
                             ),
                             Text(
                               "CAMPUS NETWORK",

@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'login_screen.dart';
+import 'dashboard.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -51,15 +53,28 @@ class _SplashScreenState extends State<SplashScreen>
     });
   }
 
-  // Safe navigation helper to prevent multiple push operations
-  void _navigateToLogin() {
-    if (!_navigated && mounted) {
-      _navigated = true;
+  Timer(
+  const Duration(seconds: 2),
+  () {
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (user != null) {
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (context) => const LoginScreen()),
+        MaterialPageRoute(
+          builder: (_) => const DashboardScreen(),
+        ),
+      );
+    } else {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => const LoginScreen(),
+        ),
       );
     }
+  },
+);
   }
 
   @override

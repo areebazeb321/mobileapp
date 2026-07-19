@@ -1221,36 +1221,46 @@ class LogoutDialog extends StatelessWidget {
     );
   }
 
-  void _performLogout(BuildContext context) async {
-    try {
-      showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (context) => const Center(
-          child: CircularProgressIndicator(color: kPrimaryOrange),
-        ),
-      );
+ Future<void> _performLogout(BuildContext context) async {
+  // Show loading dialog
+  showDialog(
+    context: context,
+    barrierDismissible: false,
+    builder: (context) => const Center(
+      child: CircularProgressIndicator(
+        color: Colors.green,
+      ),
+    ),
+  );
 
-      await FirebaseAuth.instance.signOut();
+  try {
+    // Firebase Logout
+    await FirebaseAuth.instance.signOut();
 
-      if (context.mounted) {
-        Navigator.of(context).pop();
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(builder: (context) => const LoginScreen()),
-          (route) => false,
-        );
-      }
-    } catch (e) {
-      if (context.mounted) {
-        Navigator.of(context).pop();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error logging out: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
-    }
+    if (!context.mounted) return;
+
+    // Close loading dialog
+    Navigator.of(context).pop();
+
+    // Navigate to Login and remove all previous screens
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const LoginScreen(),
+      ),
+      (route) => false,
+    );
+  } catch (e) {
+    if (!context.mounted) return;
+
+    Navigator.of(context).pop();
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text("Logout failed: $e"),
+        backgroundColor: Colors.red,
+      ),
+    );
   }
+}
 }

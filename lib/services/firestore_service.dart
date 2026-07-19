@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../models/lost_item.dart';
 import '../models/found_item.dart';
+import '../models/user_model.dart';
 
 class FirestoreService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -285,16 +286,41 @@ class FirestoreService {
 
   // ============ USER OPERATIONS ============
 
-  /// Get user data
-  Future<DocumentSnapshot> getUserData(String userId) {
-    return _users.doc(userId).get();
-  }
+/// Get user data
+Future<DocumentSnapshot> getUserData(String userId) {
+  return _users.doc(userId).get();
+}
 
-  /// Update user data
-  Future<void> updateUserData(String userId, Map<String, dynamic> data) async {
-    await _users.doc(userId).update(data);
-  }
+/// Update user data
+Future<void> updateUserData(
+  String userId,
+  Map<String, dynamic> data,
+) async {
+  await _users.doc(userId).update(data);
+}
 
+/// Create user profile
+Future<void> createUserProfile(UserModel user) async {
+  await _users.doc(user.uid).set(user.toMap());
+}
+
+/// Get current user profile
+Future<UserModel?> getCurrentUserProfile() async {
+  final user = _auth.currentUser;
+
+  if (user == null) return null;
+
+  final doc = await _users.doc(user.uid).get();
+
+  if (!doc.exists) return null;
+
+  return UserModel.fromMap(
+    doc.data() as Map<String, dynamic>,
+  );
+}
+
+/// Current logged-in user's UID
+String? get currentUserId => _auth.currentUser?.uid;
   /// Delete found item
   Future<void> deleteFoundItem(String itemId) async {
     try {
