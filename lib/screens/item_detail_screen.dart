@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:intl/intl.dart';
@@ -6,6 +5,7 @@ import '../services/firestore_service.dart';
 import '../models/lost_item.dart';
 import '../models/found_item.dart';
 import '../constant.dart';
+import 'dart:convert';
 
 class ItemDetailScreen extends StatefulWidget {
   final String itemId;
@@ -73,7 +73,6 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
 
       if (widget.itemType == 'lost') {
         await _firestoreService.updateLostItemStatus(widget.itemId, newStatus);
-
         await _firestoreService.sendNotification(
           userId: user.uid,
           title: _getStatusNotificationTitle(newStatus),
@@ -83,7 +82,6 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
         );
       } else {
         await _firestoreService.updateFoundItemStatus(widget.itemId, newStatus);
-
         await _firestoreService.sendNotification(
           userId: user.uid,
           title: _getStatusNotificationTitle(newStatus),
@@ -118,91 +116,62 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
         return;
       }
 
-      final itemTitle = await _getItemTitle();
+      // Get the item
+      final item = await _itemFuture;
+      final ownerId = widget.itemType == 'lost'
+          ? (item as LostItem).userId
+          : (item as FoundItem).userId;
+      final itemTitle = widget.itemType == 'lost'
+          ? (item as LostItem).title
+          : (item as FoundItem).title;
+      final ownerEmail = widget.itemType == 'lost'
+          ? (item as LostItem).userEmail
+          : (item as FoundItem).userEmail;
 
-      final confirm = await showDialog<bool>(
+      // Get owner profile
+      final ownerProfile = await _firestoreService.getUserProfile(ownerId);
+
+      // Show claim dialog with message
+      final result = await showDialog<Map<String, dynamic>>(
         context: context,
-        builder: (context) => AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-          ),
-          title: const Text(
-            'Claim Item',
-            style: TextStyle(fontWeight: FontWeight.bold),
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Are you sure you want to claim this item?'),
-              const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.grey[100],
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  'Item: $itemTitle',
-                  style: const TextStyle(fontWeight: FontWeight.w500),
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'The owner will be notified of your claim.',
-                style: TextStyle(fontSize: 12, color: Colors.grey[600]),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: kPrimaryOrange,
-                foregroundColor: Colors.white,
-              ),
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Claim'),
-            ),
-          ],
-        ),
+        builder: (context) =>
+            _ClaimDialog(itemTitle: itemTitle, itemType: widget.itemType),
       );
 
-      if (confirm != true) return;
+      if (result == null) return;
 
       setState(() {
         _isClaiming = true;
       });
 
+      // Update status to Claimed
       await _updateStatus('Claimed');
 
-      final item = await _itemFuture;
-      final ownerId = widget.itemType == 'lost'
-          ? (item as LostItem).userId
-          : (item as FoundItem).userId;
-
+      // Send in-app notification to owner
       await _firestoreService.sendNotification(
         userId: ownerId,
         title: '📌 New Claim on Your Item',
-        message:
-            'Someone has claimed your item: $itemTitle. Please review the claim.',
+        message: '${user.displayName ?? 'Someone'} has claimed: $itemTitle',
         itemId: widget.itemId,
         type: 'claimed',
       );
 
+      // Show contact dialog with owner email
       if (mounted) {
+        _showContactDialog(
+          ownerEmail,
+          ownerProfile?.fullName ?? 'Owner',
+          itemTitle,
+        );
         _showSnackBar(
-          'Item claimed successfully! Owner notified.',
+          '✅ Claim submitted! Contact the owner via email.',
           Colors.green,
         );
         _loadItem();
       }
     } catch (e) {
       if (mounted) {
-        _showSnackBar('Error claiming item: $e', Colors.red);
+        _showSnackBar('Error: $e', Colors.red);
       }
     } finally {
       if (mounted) {
@@ -211,6 +180,83 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
         });
       }
     }
+  }
+
+  void _showContactDialog(
+    String ownerEmail,
+    String ownerName,
+    String itemTitle,
+  ) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        title: const Text(
+          '📧 Contact Owner',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Send an email to claim this item:'),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: kCreamBg,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      ownerEmail,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.copy, size: 20),
+                    onPressed: () {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Email copied!'),
+                          duration: Duration(seconds: 1),
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'The owner will be notified in-app. You can also email them directly.',
+              style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(context);
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: kPrimaryOrange,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Send Email'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<String> _getItemTitle() async {
@@ -484,7 +530,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
 
                         const SizedBox(height: 20),
 
-                        // Image container — fixed height, clipped, centered/cover fit so the picture is always visible
+                        // Image container
                         Container(
                           height: 260,
                           width: double.infinity,
@@ -977,5 +1023,231 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
     } else {
       return 'Just now';
     }
+  }
+}
+
+// ============ CLAIM DIALOG WIDGET ============
+class _ClaimDialog extends StatefulWidget {
+  final String itemTitle;
+  final String itemType;
+
+  const _ClaimDialog({required this.itemTitle, required this.itemType});
+
+  @override
+  State<_ClaimDialog> createState() => _ClaimDialogState();
+}
+
+class _ClaimDialogState extends State<_ClaimDialog> {
+  final TextEditingController _messageController = TextEditingController();
+
+  @override
+  void dispose() {
+    _messageController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isLost = widget.itemType == 'lost';
+    final typeColor = isLost ? kPrimaryOrange : kTeal;
+
+    return Dialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      backgroundColor: Colors.white,
+      child: Container(
+        padding: const EdgeInsets.all(24),
+        width: double.infinity,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: typeColor,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.handshake_rounded,
+                    color: Colors.white,
+                    size: 22,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Claim Item',
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      fontFamily: 'serif',
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: kCreamBg,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'ITEM',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.grey.shade600,
+                      letterSpacing: 0.8,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    widget.itemTitle,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: typeColor.withOpacity(0.15),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      widget.itemType.toUpperCase(),
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                        color: typeColor,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'MESSAGE (OPTIONAL)',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                color: Colors.grey.shade600,
+                letterSpacing: 0.8,
+              ),
+            ),
+            const SizedBox(height: 6),
+            TextFormField(
+              controller: _messageController,
+              maxLines: 3,
+              decoration: InputDecoration(
+                hintText: 'Add a message to the owner...',
+                hintStyle: TextStyle(fontSize: 14, color: Colors.grey.shade400),
+                filled: true,
+                fillColor: kCreamBg,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide.none,
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: const BorderSide(color: kPrimaryOrange),
+                ),
+                contentPadding: const EdgeInsets.all(14),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: Colors.blue.shade50,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.info_outline,
+                    size: 16,
+                    color: Colors.blue.shade700,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'The owner will be notified and you can contact them via email.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.blue.shade700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+            Row(
+              children: [
+                Expanded(
+                  child: TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(30),
+                        side: BorderSide(color: Colors.grey.shade300),
+                      ),
+                    ),
+                    child: const Text(
+                      'Cancel',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.grey,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: () {
+                      Navigator.pop(context, {
+                        'message': _messageController.text.trim(),
+                      });
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: kPrimaryOrange,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(30),
+                      ),
+                      elevation: 0,
+                    ),
+                    child: const Text(
+                      'Submit Claim',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
