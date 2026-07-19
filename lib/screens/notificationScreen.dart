@@ -1,10 +1,24 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:provider/provider.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import '../services/firestore_service.dart';
 
-class NotificationScreen extends StatelessWidget {
+class NotificationScreen extends StatefulWidget {
   const NotificationScreen({super.key});
 
   @override
+  State<NotificationScreen> createState() => _NotificationScreenState();
+}
+
+class _NotificationScreenState extends State<NotificationScreen> {
+  String _selectedFilter = 'All';
+
+  @override
   Widget build(BuildContext context) {
+    final firestoreService = Provider.of<FirestoreService>(context);
+    final userId = FirebaseAuth.instance.currentUser?.uid ?? '';
+
     return Scaffold(
       appBar: AppBar(
         title: const Text(
@@ -39,14 +53,36 @@ class NotificationScreen extends StatelessWidget {
         ),
         actions: [
           TextButton(
-            onPressed: () {
-              // Mark all as read
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('All notifications marked as read'),
-                  duration: Duration(seconds: 2),
-                ),
-              );
+            onPressed: () async {
+              try {
+                // Mark all notifications as read
+                final notifications = await firestoreService
+                    .getNotifications(userId)
+                    .first;
+                for (var doc in notifications.docs) {
+                  if (doc['isRead'] == false) {
+                    await firestoreService.markNotificationAsRead(doc.id);
+                  }
+                }
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('All notifications marked as read'),
+                      duration: Duration(seconds: 2),
+                      backgroundColor: Colors.green,
+                    ),
+                  );
+                }
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Error: $e'),
+                      backgroundColor: Colors.red,
+                    ),
+                  );
+                }
+              }
             },
             style: TextButton.styleFrom(foregroundColor: Colors.green.shade700),
             child: const Text(
@@ -79,44 +115,191 @@ class NotificationScreen extends StatelessWidget {
                 children: [
                   _buildFilterChip(
                     label: 'All',
-                    isSelected: true,
-                    onTap: () {},
+                    isSelected: _selectedFilter == 'All',
+                    onTap: () {
+                      setState(() {
+                        _selectedFilter = 'All';
+                      });
+                    },
                   ),
                   const SizedBox(width: 8),
                   _buildFilterChip(
                     label: 'Unread',
-                    isSelected: false,
-                    onTap: () {},
+                    isSelected: _selectedFilter == 'Unread',
+                    onTap: () {
+                      setState(() {
+                        _selectedFilter = 'Unread';
+                      });
+                    },
                   ),
                   const SizedBox(width: 8),
                   _buildFilterChip(
                     label: 'Found',
-                    isSelected: false,
-                    onTap: () {},
+                    isSelected: _selectedFilter == 'Found',
+                    onTap: () {
+                      setState(() {
+                        _selectedFilter = 'Found';
+                      });
+                    },
                   ),
                   const SizedBox(width: 8),
                   _buildFilterChip(
                     label: 'Lost',
-                    isSelected: false,
-                    onTap: () {},
+                    isSelected: _selectedFilter == 'Lost',
+                    onTap: () {
+                      setState(() {
+                        _selectedFilter = 'Lost';
+                      });
+                    },
                   ),
                 ],
               ),
             ),
 
-            // Notification List
+            // Notification List - REAL DATA
             Expanded(
-              child: ListView.builder(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                physics: const BouncingScrollPhysics(),
-                itemCount: notifications.length,
-                itemBuilder: (context, index) {
-                  final notification = notifications[index];
-                  return _buildNotificationCard(
-                    context,
-                    notification: notification,
-                    isFirst: index == 0,
-                    isLast: index == notifications.length - 1,
+              child: StreamBuilder<QuerySnapshot>(
+                stream: firestoreService.getNotifications(userId),
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.error_outline,
+                            size: 64,
+                            color: Colors.red[300],
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            'Error loading notifications',
+                            style: TextStyle(color: Colors.red[300]),
+                          ),
+                        ],
+                      ),
+                    );
+                  }
+
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const Center(
+                      child: CircularProgressIndicator(color: Colors.green),
+                    );
+                  }
+
+                  if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+                    return Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.notifications_off_rounded,
+                            size: 64,
+                            color: Colors.grey[400],
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            'No notifications yet',
+                            style: TextStyle(
+                              fontSize: 18,
+                              color: Colors.grey[600],
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'You\'ll see notifications here when you get them',
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: Colors.grey[400],
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }
+
+                  // Filter notifications
+                  var notifications = snapshot.data!.docs;
+                  if (_selectedFilter == 'Unread') {
+                    notifications = notifications
+                        .where((doc) => doc['isRead'] == false)
+                        .toList();
+                  } else if (_selectedFilter == 'Found') {
+                    notifications = notifications
+                        .where((doc) => doc['type'] == 'found')
+                        .toList();
+                  } else if (_selectedFilter == 'Lost') {
+                    notifications = notifications
+                        .where((doc) => doc['type'] == 'lost')
+                        .toList();
+                  }
+
+                  if (notifications.isEmpty) {
+                    return Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.search_off_rounded,
+                            size: 64,
+                            color: Colors.grey[400],
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            'No ${_selectedFilter == 'All' ? '' : _selectedFilter} notifications',
+                            style: TextStyle(
+                              fontSize: 18,
+                              color: Colors.grey[600],
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }
+
+                  return ListView.builder(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    physics: const BouncingScrollPhysics(),
+                    itemCount: notifications.length,
+                    itemBuilder: (context, index) {
+                      final doc = notifications[index];
+                      final data = doc.data() as Map<String, dynamic>;
+                      final isRead = data['isRead'] ?? false;
+                      final type = data['type'] ?? 'general';
+                      final title = data['title'] ?? 'Notification';
+                      final message = data['message'] ?? '';
+                      final createdAt = data['createdAt'] != null
+                          ? (data['createdAt'] as Timestamp).toDate()
+                          : DateTime.now();
+
+                      return _buildNotificationCard(
+                        context,
+                        id: doc.id,
+                        title: title,
+                        message: message,
+                        time: _timeAgo(createdAt),
+                        isRead: isRead,
+                        type: type,
+                        onTap: () async {
+                          // Mark as read when tapped
+                          if (!isRead) {
+                            await firestoreService.markNotificationAsRead(
+                              doc.id,
+                            );
+                          }
+                          // Handle navigation based on type
+                          if (type == 'lost' || type == 'found') {
+                            // Navigate to item detail
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('Opening: $title'),
+                                duration: const Duration(seconds: 2),
+                              ),
+                            );
+                          }
+                        },
+                      );
+                    },
                   );
                 },
               ),
@@ -159,24 +342,91 @@ class NotificationScreen extends StatelessWidget {
 
   Widget _buildNotificationCard(
     BuildContext context, {
-    required NotificationItem notification,
-    required bool isFirst,
-    required bool isLast,
+    required String id,
+    required String title,
+    required String message,
+    required String time,
+    required bool isRead,
+    required String type,
+    required VoidCallback onTap,
   }) {
+    // Get icon based on type
+    IconData getIcon() {
+      switch (type) {
+        case 'found':
+          return Icons.check_circle_rounded;
+        case 'lost':
+          return Icons.report_rounded;
+        case 'matched':
+          return Icons.people_alt_rounded;
+        case 'approved':
+          return Icons.verified_rounded;
+        case 'reminder':
+          return Icons.alarm_rounded;
+        case 'rejected':
+          return Icons.cancel_rounded;
+        default:
+          return Icons.notifications_rounded;
+      }
+    }
+
+    // Get gradient based on type
+    List<Color> getGradient() {
+      switch (type) {
+        case 'found':
+          return [Colors.green.shade400, Colors.green.shade700];
+        case 'lost':
+          return [Colors.orange.shade400, Colors.orange.shade700];
+        case 'matched':
+          return [Colors.blue.shade400, Colors.blue.shade700];
+        case 'approved':
+          return [Colors.purple.shade400, Colors.purple.shade700];
+        case 'reminder':
+          return [Colors.red.shade400, Colors.red.shade700];
+        case 'rejected':
+          return [Colors.grey.shade500, Colors.grey.shade700];
+        default:
+          return [Colors.teal.shade400, Colors.teal.shade700];
+      }
+    }
+
+    // Get type color
+    Color getTypeColor() {
+      switch (type) {
+        case 'found':
+          return Colors.green;
+        case 'lost':
+          return Colors.orange;
+        case 'matched':
+          return Colors.blue;
+        case 'approved':
+          return Colors.purple;
+        case 'reminder':
+          return Colors.red;
+        case 'rejected':
+          return Colors.grey;
+        default:
+          return Colors.teal;
+      }
+    }
+
+    // Format type name
+    String getTypeName() {
+      return type.substring(0, 1).toUpperCase() + type.substring(1);
+    }
+
     return Container(
-      margin: EdgeInsets.only(top: isFirst ? 0 : 8, bottom: isLast ? 0 : 0),
+      margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
-        color: notification.isRead ? Colors.white : Colors.green.shade50,
+        color: isRead ? Colors.white : Colors.green.shade50,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: notification.isRead
-              ? Colors.grey.shade200
-              : Colors.green.shade200,
-          width: notification.isRead ? 1 : 1.5,
+          color: isRead ? Colors.grey.shade200 : Colors.green.shade200,
+          width: isRead ? 1 : 1.5,
         ),
         boxShadow: [
           BoxShadow(
-            color: notification.isRead
+            color: isRead
                 ? Colors.grey.shade100
                 : Colors.green.shade100.withOpacity(0.3),
             blurRadius: 10,
@@ -187,15 +437,7 @@ class NotificationScreen extends StatelessWidget {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          onTap: () {
-            // Handle notification tap
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text('Opening: ${notification.title}'),
-                duration: const Duration(seconds: 2),
-              ),
-            );
-          },
+          onTap: onTap,
           borderRadius: BorderRadius.circular(18),
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -209,18 +451,18 @@ class NotificationScreen extends StatelessWidget {
                     gradient: LinearGradient(
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
-                      colors: notification.iconGradient,
+                      colors: getGradient(),
                     ),
                     borderRadius: BorderRadius.circular(14),
                     boxShadow: [
                       BoxShadow(
-                        color: notification.iconGradient[0].withOpacity(0.3),
+                        color: getGradient()[0].withOpacity(0.3),
                         blurRadius: 8,
                         offset: const Offset(0, 4),
                       ),
                     ],
                   ),
-                  child: Icon(notification.icon, color: Colors.white, size: 22),
+                  child: Icon(getIcon(), color: Colors.white, size: 22),
                 ),
                 const SizedBox(width: 14),
 
@@ -233,21 +475,19 @@ class NotificationScreen extends StatelessWidget {
                         children: [
                           Expanded(
                             child: Text(
-                              notification.title,
+                              title,
                               style: TextStyle(
                                 fontSize: 15,
-                                fontWeight: notification.isRead
+                                fontWeight: isRead
                                     ? FontWeight.w600
                                     : FontWeight.w700,
-                                color: notification.isRead
-                                    ? Colors.black87
-                                    : Colors.black,
+                                color: isRead ? Colors.black87 : Colors.black,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                          if (!notification.isRead)
+                          if (!isRead)
                             Container(
                               width: 8,
                               height: 8,
@@ -268,10 +508,10 @@ class NotificationScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        notification.message,
+                        message,
                         style: TextStyle(
                           fontSize: 13,
-                          color: notification.isRead
+                          color: isRead
                               ? Colors.grey.shade600
                               : Colors.grey.shade800,
                           height: 1.4,
@@ -289,7 +529,7 @@ class NotificationScreen extends StatelessWidget {
                           ),
                           const SizedBox(width: 4),
                           Text(
-                            notification.time,
+                            time,
                             style: TextStyle(
                               fontSize: 11,
                               color: Colors.grey.shade500,
@@ -302,15 +542,15 @@ class NotificationScreen extends StatelessWidget {
                               vertical: 2,
                             ),
                             decoration: BoxDecoration(
-                              color: notification.typeColor.withOpacity(0.12),
+                              color: getTypeColor().withOpacity(0.12),
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Text(
-                              notification.type,
+                              getTypeName(),
                               style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w600,
-                                color: notification.typeColor,
+                                color: getTypeColor(),
                               ),
                             ),
                           ),
@@ -326,129 +566,23 @@ class NotificationScreen extends StatelessWidget {
       ),
     );
   }
+
+  String _timeAgo(DateTime date) {
+    final now = DateTime.now();
+    final difference = now.difference(date);
+
+    if (difference.inDays > 365) {
+      return '${(difference.inDays / 365).floor()} year${(difference.inDays / 365).floor() > 1 ? 's' : ''} ago';
+    } else if (difference.inDays > 30) {
+      return '${(difference.inDays / 30).floor()} month${(difference.inDays / 30).floor() > 1 ? 's' : ''} ago';
+    } else if (difference.inDays > 0) {
+      return '${difference.inDays} day${difference.inDays > 1 ? 's' : ''} ago';
+    } else if (difference.inHours > 0) {
+      return '${difference.inHours} hour${difference.inHours > 1 ? 's' : ''} ago';
+    } else if (difference.inMinutes > 0) {
+      return '${difference.inMinutes} minute${difference.inMinutes > 1 ? 's' : ''} ago';
+    } else {
+      return 'Just now';
+    }
+  }
 }
-
-// Notification Model
-class NotificationItem {
-  final String id;
-  final String title;
-  final String message;
-  final String time;
-  final IconData icon;
-  final List<Color> iconGradient;
-  final bool isRead;
-  final String type;
-  final Color typeColor;
-
-  NotificationItem({
-    required this.id,
-    required this.title,
-    required this.message,
-    required this.time,
-    required this.icon,
-    required this.iconGradient,
-    this.isRead = false,
-    required this.type,
-    required this.typeColor,
-  });
-}
-
-// Dummy Data
-final List<NotificationItem> notifications = [
-  NotificationItem(
-    id: '1',
-    title: 'Item Found! 🎉',
-    message:
-        'Your MacBook Pro has been found at the Coffee Shop. Please visit the lost and found desk.',
-    time: '2 min ago',
-    icon: Icons.check_circle_rounded,
-    iconGradient: [Colors.green.shade400, Colors.green.shade700],
-    isRead: false,
-    type: 'Found',
-    typeColor: Colors.green,
-  ),
-  NotificationItem(
-    id: '2',
-    title: 'New Lost Report',
-    message:
-        'Someone reported a lost iPhone 14 in the Library. Check if it matches your description.',
-    time: '15 min ago',
-    icon: Icons.report_rounded,
-    iconGradient: [Colors.orange.shade400, Colors.orange.shade700],
-    isRead: false,
-    type: 'Lost',
-    typeColor: Colors.orange,
-  ),
-  NotificationItem(
-    id: '3',
-    title: 'Item Matched',
-    message:
-        'Your wallet has been matched with a found item at the Parking Lot. Contact the admin.',
-    time: '1 hour ago',
-    icon: Icons.people_alt_rounded,
-    iconGradient: [Colors.blue.shade400, Colors.blue.shade700],
-    isRead: true,
-    type: 'Matched',
-    typeColor: Colors.blue,
-  ),
-  NotificationItem(
-    id: '4',
-    title: 'Claim Request Approved',
-    message:
-        'Your claim request for the Student ID Card has been approved. Collect it from the office.',
-    time: '3 hours ago',
-    icon: Icons.verified_rounded,
-    iconGradient: [Colors.purple.shade400, Colors.purple.shade700],
-    isRead: true,
-    type: 'Approved',
-    typeColor: Colors.purple,
-  ),
-  NotificationItem(
-    id: '5',
-    title: 'New Item Reported',
-    message:
-        'A new item (Backpack) has been reported found in the Gym. Check the details.',
-    time: '5 hours ago',
-    icon: Icons.backpack_rounded,
-    iconGradient: [Colors.teal.shade400, Colors.teal.shade700],
-    isRead: true,
-    type: 'Found',
-    typeColor: Colors.teal,
-  ),
-  NotificationItem(
-    id: '6',
-    title: 'Reminder: Pending Claim',
-    message:
-        'You have a pending claim for your Laptop Charger. Please complete the process.',
-    time: '1 day ago',
-    icon: Icons.alarm_rounded,
-    iconGradient: [Colors.red.shade400, Colors.red.shade700],
-    isRead: true,
-    type: 'Reminder',
-    typeColor: Colors.red,
-  ),
-  NotificationItem(
-    id: '7',
-    title: 'Claim Request Rejected',
-    message:
-        'Your claim request for the Water Bottle was rejected. Please provide more details.',
-    time: '2 days ago',
-    icon: Icons.cancel_rounded,
-    iconGradient: [Colors.grey.shade500, Colors.grey.shade700],
-    isRead: true,
-    type: 'Rejected',
-    typeColor: Colors.grey,
-  ),
-  NotificationItem(
-    id: '8',
-    title: 'New Feature Available',
-    message:
-        'You can now track your item status in real-time. Check the dashboard for updates.',
-    time: '3 days ago',
-    icon: Icons.new_releases_rounded,
-    iconGradient: [Colors.pink.shade400, Colors.pink.shade700],
-    isRead: true,
-    type: 'Update',
-    typeColor: Colors.pink,
-  ),
-];

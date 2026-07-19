@@ -36,7 +36,8 @@ class FirestoreService {
       return snapshot.docs.map((doc) {
         // Convert QueryDocumentSnapshot to DocumentSnapshot
         return LostItem.fromFirestore(
-            doc as DocumentSnapshot<Map<String, dynamic>>);
+          doc as DocumentSnapshot<Map<String, dynamic>>,
+        );
       }).toList();
     });
   }
@@ -48,11 +49,12 @@ class FirestoreService {
         .orderBy('createdAt', descending: true)
         .snapshots()
         .map((snapshot) {
-      return snapshot.docs.map((doc) {
-        return LostItem.fromFirestore(
-            doc as DocumentSnapshot<Map<String, dynamic>>);
-      }).toList();
-    });
+          return snapshot.docs.map((doc) {
+            return LostItem.fromFirestore(
+              doc as DocumentSnapshot<Map<String, dynamic>>,
+            );
+          }).toList();
+        });
   }
 
   /// Get lost items by user
@@ -62,11 +64,12 @@ class FirestoreService {
         .orderBy('createdAt', descending: true)
         .snapshots()
         .map((snapshot) {
-      return snapshot.docs.map((doc) {
-        return LostItem.fromFirestore(
-            doc as DocumentSnapshot<Map<String, dynamic>>);
-      }).toList();
-    });
+          return snapshot.docs.map((doc) {
+            return LostItem.fromFirestore(
+              doc as DocumentSnapshot<Map<String, dynamic>>,
+            );
+          }).toList();
+        });
   }
 
   /// Update lost item status
@@ -105,7 +108,8 @@ class FirestoreService {
       DocumentSnapshot doc = await _lostItems.doc(itemId).get();
       if (doc.exists) {
         return LostItem.fromFirestore(
-            doc as DocumentSnapshot<Map<String, dynamic>>);
+          doc as DocumentSnapshot<Map<String, dynamic>>,
+        );
       } else {
         throw Exception('Item not found');
       }
@@ -133,7 +137,8 @@ class FirestoreService {
     ) {
       return snapshot.docs.map((doc) {
         return FoundItem.fromFirestore(
-            doc as DocumentSnapshot<Map<String, dynamic>>);
+          doc as DocumentSnapshot<Map<String, dynamic>>,
+        );
       }).toList();
     });
   }
@@ -145,11 +150,12 @@ class FirestoreService {
         .orderBy('createdAt', descending: true)
         .snapshots()
         .map((snapshot) {
-      return snapshot.docs.map((doc) {
-        return FoundItem.fromFirestore(
-            doc as DocumentSnapshot<Map<String, dynamic>>);
-      }).toList();
-    });
+          return snapshot.docs.map((doc) {
+            return FoundItem.fromFirestore(
+              doc as DocumentSnapshot<Map<String, dynamic>>,
+            );
+          }).toList();
+        });
   }
 
   /// Get found items by user
@@ -159,11 +165,12 @@ class FirestoreService {
         .orderBy('createdAt', descending: true)
         .snapshots()
         .map((snapshot) {
-      return snapshot.docs.map((doc) {
-        return FoundItem.fromFirestore(
-            doc as DocumentSnapshot<Map<String, dynamic>>);
-      }).toList();
-    });
+          return snapshot.docs.map((doc) {
+            return FoundItem.fromFirestore(
+              doc as DocumentSnapshot<Map<String, dynamic>>,
+            );
+          }).toList();
+        });
   }
 
   /// Update found item status
@@ -184,7 +191,8 @@ class FirestoreService {
       DocumentSnapshot doc = await _foundItems.doc(itemId).get();
       if (doc.exists) {
         return FoundItem.fromFirestore(
-            doc as DocumentSnapshot<Map<String, dynamic>>);
+          doc as DocumentSnapshot<Map<String, dynamic>>,
+        );
       } else {
         throw Exception('Item not found');
       }
@@ -206,11 +214,12 @@ class FirestoreService {
         .orderBy('createdAt', descending: true)
         .snapshots()
         .map((snapshot) {
-      return snapshot.docs.map((doc) {
-        return LostItem.fromFirestore(
-            doc as DocumentSnapshot<Map<String, dynamic>>);
-      }).toList();
-    });
+          return snapshot.docs.map((doc) {
+            return LostItem.fromFirestore(
+              doc as DocumentSnapshot<Map<String, dynamic>>,
+            );
+          }).toList();
+        });
   }
 
   /// Search found items by title
@@ -224,11 +233,12 @@ class FirestoreService {
         .orderBy('createdAt', descending: true)
         .snapshots()
         .map((snapshot) {
-      return snapshot.docs.map((doc) {
-        return FoundItem.fromFirestore(
-            doc as DocumentSnapshot<Map<String, dynamic>>);
-      }).toList();
-    });
+          return snapshot.docs.map((doc) {
+            return FoundItem.fromFirestore(
+              doc as DocumentSnapshot<Map<String, dynamic>>,
+            );
+          }).toList();
+        });
   }
 
   // ============ NOTIFICATION OPERATIONS ============
@@ -311,4 +321,42 @@ Future<UserModel?> getCurrentUserProfile() async {
 
 /// Current logged-in user's UID
 String? get currentUserId => _auth.currentUser?.uid;
+  /// Delete found item
+  Future<void> deleteFoundItem(String itemId) async {
+    try {
+      await _foundItems.doc(itemId).delete();
+    } catch (e) {
+      throw Exception('Failed to delete found item: $e');
+    }
+  }
+
+  Future<void> sendNotification({
+    required String userId,
+    required String title,
+    required String message,
+    String? itemId,
+    String? type,
+  }) async {
+    try {
+      await _notifications.add({
+        'userId': userId,
+        'title': title,
+        'message': message,
+        'itemId': itemId,
+        'type': type ?? 'general',
+        'isRead': false,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    } catch (e) {
+      print('❌ Failed to send notification: $e');
+    }
+  }
+
+  /// Create user profile
+  Future<void> createUserProfile(
+    String userId,
+    Map<String, dynamic> data,
+  ) async {
+    await _users.doc(userId).set(data);
+  }
 }

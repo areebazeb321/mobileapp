@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'screens/dashboard.dart';
 import 'screens/login_screen.dart';
+import 'screens/item_detail_screen.dart';
 import 'screens/signup_screen.dart';
 import 'screens/splash_screen.dart';
 import 'screens/Lost_item_screen.dart';
@@ -52,6 +53,8 @@ class MyApp extends StatelessWidget {
           '/lost_items': (context) => const LostItemsListScreen(),
           '/search': (context) => const SearchScreen(),
           '/profile': (context) => const ProfileScreen(),
+          '/item_detail': (context) =>
+              const ItemDetailScreen(itemId: '', itemType: ''),
         },
       ),
     );

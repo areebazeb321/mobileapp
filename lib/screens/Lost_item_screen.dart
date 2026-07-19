@@ -118,8 +118,6 @@ class _ReportLostItemScreenState extends State<ReportLostItemScreen> {
           'https://via.placeholder.com/200x200/FF6B6B/FFFFFF?text=Lost';
 
       if (_selectedImageBytes != null) {
-        // Compress image by resizing
-        // Convert to Base64
         imageBase64 = base64Encode(_selectedImageBytes!);
         print('✅ Image converted to Base64 (${imageBase64.length} chars)');
         imageUrl = 'data:image/jpeg;base64,$imageBase64';
@@ -133,8 +131,9 @@ class _ReportLostItemScreenState extends State<ReportLostItemScreen> {
         location: _locationController.text.trim(),
         date: _selectedDate!,
         imageUrl: imageUrl,
-        imageBase64: imageBase64, // ← Store Base64
+        imageBase64: imageBase64,
         userId: user.uid,
+        userEmail: user.email ?? '', // ← ADD THIS
         status: 'Lost',
         createdAt: DateTime.now(),
       );
@@ -145,6 +144,17 @@ class _ReportLostItemScreenState extends State<ReportLostItemScreen> {
 
       String docId = await firestoreService.addLostItem(lostItem);
       print('✅ Saved to Firestore! Document ID: $docId');
+
+      // 🔔 SEND NOTIFICATION
+      await firestoreService.sendNotification(
+        userId: user.uid,
+        title: '📦 Lost Item Reported',
+        message:
+            'You reported: ${_titleController.text.trim()} as lost. We\'ll notify you if it\'s found.',
+        itemId: docId,
+        type: 'lost',
+      );
+      print('✅ Notification sent!');
 
       _showSnackBar('Lost item reported successfully!', Colors.green);
 

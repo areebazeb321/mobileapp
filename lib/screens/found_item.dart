@@ -129,7 +129,17 @@ class _ReportFoundItemScreenState extends State<ReportFoundItemScreen> {
       );
 
       final firestoreService = FirestoreService();
-      await firestoreService.addFoundItem(foundItem);
+      String docId = await firestoreService.addFoundItem(foundItem);
+
+      // 🔔 SEND NOTIFICATION
+      await firestoreService.sendNotification(
+        userId: user.uid,
+        title: '🔍 Found Item Reported',
+        message:
+            'You reported: ${_titleController.text.trim()} as found. Help us find the owner!',
+        itemId: docId,
+        type: 'found',
+      );
 
       _showSnackBar('Found item reported successfully!', Colors.green);
 
