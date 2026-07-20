@@ -340,6 +340,20 @@ class FirestoreService {
     return UserModel.fromMap(doc.data() as Map<String, dynamic>);
   }
 
+  /// Get user profile by userId
+  Future<UserModel?> getUserProfile(String userId) async {
+    try {
+      DocumentSnapshot doc = await _users.doc(userId).get();
+      if (doc.exists) {
+        return UserModel.fromMap(doc.data() as Map<String, dynamic>);
+      }
+      return null;
+    } catch (e) {
+      print('❌ Failed to get user profile: $e');
+      return null;
+    }
+  }
+
   /// Current logged-in user's UID
   String? get currentUserId => _auth.currentUser?.uid;
 }
