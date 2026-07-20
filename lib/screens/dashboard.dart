@@ -41,60 +41,70 @@ class _DashboardScreenState extends State<DashboardScreen> {
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
+      isScrollControlled: true,
       builder: (context) {
         return Container(
-          padding: const EdgeInsets.all(20),
+          padding: EdgeInsets.fromLTRB(
+            20,
+            20,
+            20,
+            20 +
+                MediaQuery.of(context).viewInsets.bottom +
+                MediaQuery.of(context).viewPadding.bottom,
+          ),
           decoration: const BoxDecoration(
             color: kCreamBg,
             borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade400,
-                  borderRadius: BorderRadius.circular(4),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade400,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 20),
-              _reportTile(
-                context: context,
-                icon: Icons.inventory_2_outlined,
-                label: "I lost something",
-                subtitle: "Post & get pinged",
-                color: kPrimaryOrange,
-                onTap: () {
-                  Navigator.pop(context);
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const ReportLostItemScreen(),
-                    ),
-                  );
-                },
-              ),
-              const SizedBox(height: 14),
-              _reportTile(
-                context: context,
-                icon: Icons.add_box_outlined,
-                label: "I found something",
-                subtitle: "Return it home",
-                color: kTeal,
-                onTap: () {
-                  Navigator.pop(context);
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const ReportFoundItemScreen(),
-                    ),
-                  );
-                },
-              ),
-              const SizedBox(height: 10),
-            ],
+                const SizedBox(height: 20),
+                _reportTile(
+                  context: context,
+                  icon: Icons.inventory_2_outlined,
+                  label: "I lost something",
+                  subtitle: "Post & get pinged",
+                  color: kPrimaryOrange,
+                  onTap: () {
+                    Navigator.pop(context);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const ReportLostItemScreen(),
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 14),
+                _reportTile(
+                  context: context,
+                  icon: Icons.add_box_outlined,
+                  label: "I found something",
+                  subtitle: "Return it home",
+                  color: kTeal,
+                  onTap: () {
+                    Navigator.pop(context);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const ReportFoundItemScreen(),
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 10),
+              ],
+            ),
           ),
         );
       },
@@ -1214,41 +1224,36 @@ class LogoutDialog extends StatelessWidget {
     );
   }
 
-  Future<void> _performLogout(BuildContext context) async {
-    // Show loading dialog
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) =>
-          const Center(child: CircularProgressIndicator(color: Colors.green)),
-    );
-
+  void _performLogout(BuildContext context) async {
     try {
-      // Firebase Logout
-      await FirebaseAuth.instance.signOut();
-
-      if (!context.mounted) return;
-
-      // Close loading dialog
-      Navigator.of(context).pop();
-
-      // Navigate to Login and remove all previous screens
-      Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute(builder: (_) => const LoginScreen()),
-        (route) => false,
-      );
-    } catch (e) {
-      if (!context.mounted) return;
-
-      Navigator.of(context).pop();
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text("Logout failed: $e"),
-          backgroundColor: Colors.red,
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => const Center(
+          child: CircularProgressIndicator(color: kPrimaryOrange),
         ),
       );
+
+      await FirebaseAuth.instance.signOut();
+
+      if (context.mounted) {
+        Navigator.of(context).pop();
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (context) => const LoginScreen()),
+          (route) => false,
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        Navigator.of(context).pop();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error logging out: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
     }
   }
 }

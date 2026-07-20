@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'login_screen.dart';
+import '../constant.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -11,10 +12,14 @@ class SplashScreen extends StatefulWidget {
 
 class _SplashScreenState extends State<SplashScreen>
     with TickerProviderStateMixin {
-  late AnimationController _scaleController;
+  late AnimationController _logoController;
+  late AnimationController _textController;
   late AnimationController _progressController;
 
-  late Animation<double> _scaleAnimation;
+  late Animation<double> _logoScale;
+  late Animation<double> _titleFade;
+  late Animation<Offset> _titleSlide;
+  late Animation<double> _subtitleFade;
   late Animation<double> _progressAnimation;
 
   bool _navigated = false;
@@ -23,20 +28,40 @@ class _SplashScreenState extends State<SplashScreen>
   void initState() {
     super.initState();
 
-    // Scale animation controller
-    _scaleController = AnimationController(
+    _logoController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 60),
+      duration: const Duration(milliseconds: 550),
     );
 
-    // Progress bar animation controller (10-second duration)
+    _textController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 500),
+    );
+
+    // Total splash duration — 2.5s feels right for a first-load screen
     _progressController = AnimationController(
       vsync: this,
-      duration: const Duration(seconds: 10),
+      duration: const Duration(milliseconds: 2500),
     );
 
-    _scaleAnimation = Tween<double>(begin: 0.6, end: 1.0).animate(
-      CurvedAnimation(parent: _scaleController, curve: Curves.easeOutBack),
+    _logoScale = Tween<double>(begin: 0.6, end: 1.0).animate(
+      CurvedAnimation(parent: _logoController, curve: Curves.easeOutBack),
+    );
+
+    _titleFade = CurvedAnimation(
+      parent: _textController,
+      curve: const Interval(0.0, 0.7, curve: Curves.easeOut),
+    );
+    _titleSlide = Tween<Offset>(begin: const Offset(0, 0.15), end: Offset.zero)
+        .animate(
+          CurvedAnimation(
+            parent: _textController,
+            curve: const Interval(0.0, 0.7, curve: Curves.easeOut),
+          ),
+        );
+    _subtitleFade = CurvedAnimation(
+      parent: _textController,
+      curve: const Interval(0.4, 1.0, curve: Curves.easeOut),
     );
 
     _progressAnimation = Tween<double>(
@@ -44,73 +69,76 @@ class _SplashScreenState extends State<SplashScreen>
       end: 1.0,
     ).animate(_progressController);
 
-    // Start animations
-    _scaleController.forward();
+    _logoController.forward();
+    Future.delayed(const Duration(milliseconds: 200), () {
+      if (mounted) _textController.forward();
+    });
     _progressController.forward().then((_) {
       _navigateToLogin();
     });
   }
 
-  // Safe navigation helper to prevent multiple push operations
   void _navigateToLogin() {
     if (!_navigated && mounted) {
       _navigated = true;
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (context) => const LoginScreen()),
+        PageRouteBuilder(
+          transitionDuration: const Duration(milliseconds: 400),
+          pageBuilder: (context, animation, secondaryAnimation) =>
+              const LoginScreen(),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) {
+            return FadeTransition(opacity: animation, child: child);
+          },
+        ),
       );
     }
   }
 
   @override
   void dispose() {
-    _scaleController.dispose();
+    _logoController.dispose();
+    _textController.dispose();
     _progressController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    const Color backgroundColor = Color(0xFFFAF4EB);
-    const Color rustOrange = Color(0xFFD65A31);
-    const Color darkPlum = Color(0xFF6B2A5B);
-    const Color deepTeal = Color(0xFF006666);
     const Color textColor = Color(0xFF141311);
 
     return Scaffold(
-      backgroundColor: backgroundColor,
+      backgroundColor: kCreamBg,
       body: GestureDetector(
-        onTap: _navigateToLogin, // Tapping anywhere skips the screen
+        onTap: _navigateToLogin,
         behavior: HitTestBehavior.opaque,
         child: SafeArea(
           child: Stack(
             children: [
-              // Center Illustration and App Branding
               Center(
-                child: ScaleTransition(
-                  scale: _scaleAnimation,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // Main Logo Container Stack
-                      SizedBox(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Logo stack
+                    ScaleTransition(
+                      scale: _logoScale,
+                      child: SizedBox(
                         width: 200,
                         height: 180,
                         child: Stack(
                           clipBehavior: Clip.none,
                           children: [
-                            // 1. Main Orange Rounded Card
                             Align(
                               alignment: Alignment.center,
                               child: Container(
                                 width: 120,
                                 height: 120,
                                 decoration: BoxDecoration(
-                                  color: rustOrange,
+                                  color: kPrimaryOrange,
                                   borderRadius: BorderRadius.circular(36),
                                   boxShadow: [
                                     BoxShadow(
-                                      color: rustOrange.withOpacity(0.25),
+                                      color: kPrimaryOrange.withOpacity(0.25),
                                       blurRadius: 20,
                                       offset: const Offset(0, 8),
                                     ),
@@ -123,20 +151,15 @@ class _SplashScreenState extends State<SplashScreen>
                                 ),
                               ),
                             ),
-
-                            // 2. Small Purple Book Icon
                             Positioned(
                               right: 15,
                               bottom: 50,
                               child: Container(
                                 padding: const EdgeInsets.all(8),
                                 decoration: BoxDecoration(
-                                  color: darkPlum,
+                                  color: kPurple,
                                   shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: backgroundColor,
-                                    width: 2,
-                                  ),
+                                  border: Border.all(color: kCreamBg, width: 2),
                                   boxShadow: [
                                     BoxShadow(
                                       color: Colors.black.withOpacity(0.1),
@@ -152,8 +175,6 @@ class _SplashScreenState extends State<SplashScreen>
                                 ),
                               ),
                             ),
-
-                            // 3. "CAMPUS" Badge
                             Positioned(
                               left: 0,
                               right: 0,
@@ -165,7 +186,7 @@ class _SplashScreenState extends State<SplashScreen>
                                     vertical: 4,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: backgroundColor,
+                                    color: kCreamBg,
                                     borderRadius: BorderRadius.circular(20),
                                     boxShadow: [
                                       BoxShadow(
@@ -190,30 +211,38 @@ class _SplashScreenState extends State<SplashScreen>
                           ],
                         ),
                       ),
+                    ),
 
-                      const SizedBox(height: 15),
+                    const SizedBox(height: 15),
 
-                      // "Findora" Title
-                      const Text(
-                        "Findora",
-                        style: TextStyle(
-                          fontSize: 54,
-                          fontWeight: FontWeight.bold,
-                          fontFamily: 'serif',
-                          color: textColor,
+                    // Title — fades and slides in after the logo settles
+                    FadeTransition(
+                      opacity: _titleFade,
+                      child: SlideTransition(
+                        position: _titleSlide,
+                        child: const Text(
+                          "Findora",
+                          style: TextStyle(
+                            fontSize: 54,
+                            fontWeight: FontWeight.bold,
+                            fontFamily: 'serif',
+                            color: textColor,
+                          ),
                         ),
                       ),
+                    ),
 
-                      const SizedBox(height: 5),
+                    const SizedBox(height: 5),
 
-                      // "LOST & FOUND" Subtitle Row
-                      Row(
+                    FadeTransition(
+                      opacity: _subtitleFade,
+                      child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Container(
                             padding: const EdgeInsets.all(6),
                             decoration: const BoxDecoration(
-                              color: deepTeal,
+                              color: kTeal,
                               shape: BoxShape.circle,
                             ),
                             child: const Icon(
@@ -236,7 +265,7 @@ class _SplashScreenState extends State<SplashScreen>
                           Container(
                             padding: const EdgeInsets.all(6),
                             decoration: const BoxDecoration(
-                              color: rustOrange,
+                              color: kPrimaryOrange,
                               shape: BoxShape.circle,
                             ),
                             child: const Icon(
@@ -247,11 +276,13 @@ class _SplashScreenState extends State<SplashScreen>
                           ),
                         ],
                       ),
+                    ),
 
-                      const SizedBox(height: 35),
+                    const SizedBox(height: 35),
 
-                      // Animated progress bar
-                      AnimatedBuilder(
+                    FadeTransition(
+                      opacity: _subtitleFade,
+                      child: AnimatedBuilder(
                         animation: _progressAnimation,
                         builder: (context, child) {
                           return Container(
@@ -266,18 +297,20 @@ class _SplashScreenState extends State<SplashScreen>
                               width: 180 * _progressAnimation.value,
                               height: 5,
                               decoration: BoxDecoration(
-                                color: rustOrange,
+                                color: kPrimaryOrange,
                                 borderRadius: BorderRadius.circular(10),
                               ),
                             ),
                           );
                         },
                       ),
+                    ),
 
-                      const SizedBox(height: 20),
+                    const SizedBox(height: 20),
 
-                      // Skip Info Text
-                      Text(
+                    FadeTransition(
+                      opacity: _subtitleFade,
+                      child: Text(
                         "TAP ANYWHERE TO SKIP",
                         style: TextStyle(
                           fontSize: 10,
@@ -286,12 +319,11 @@ class _SplashScreenState extends State<SplashScreen>
                           color: Colors.black.withOpacity(0.35),
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
 
-              // Absolute Footer Text
               Positioned(
                 bottom: 30,
                 left: 0,
